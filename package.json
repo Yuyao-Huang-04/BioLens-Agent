@@ -1,0 +1,46 @@
+{
+  "name": "biolens-agent",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --webpack",
+    "build": "next build --webpack",
+    "start": "next start",
+    "start:lan": "node scripts/start-lan.mjs",
+    "lint": "eslint",
+    "test": "node --import tsx --test tests/*.test.ts",
+    "eval:offline": "node --import tsx evals/cli.ts offline",
+    "eval:hybrid": "node --import tsx evals/cli.ts hybrid",
+    "eval:live": "node --import tsx evals/cli.ts live",
+    "eval:ablation": "node --import tsx evals/cli.ts ablation",
+    "eval:compare": "node --import tsx evals/cli.ts compare",
+    "eval:failures": "node --import tsx evals/cli.ts failures",
+    "eval:review": "node --import tsx evals/cli.ts review",
+    "eval:check": "npm run test && npm run eval:offline -- --strict"
+  },
+  "dependencies": {
+    "@google/genai": "^3.6.1",
+    "exifr": "^7.1.3",
+    "idb-keyval": "^6.3.0",
+    "lucide-react": "^1.85.0",
+    "next": "16.4.6",
+    "opencc-js": "^1.4.2",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "4.3.3",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "16.4.6",
+    "tailwindcss": "4.3.3",
+    "tsx": "^4.23.15",
+    "typescript": "^5"
+  }
+}
