@@ -1,0 +1,4 @@
+{
+  "api.inaturalist.org/v1/taxa?q=Example%20species&per_page=3&locale=zh-CN": {"status":200,"body":{"results":[]}},
+  "en.wikipedia.org/api/rest_v1/page/summary/Example": {"status":404,"body":{}}
+}

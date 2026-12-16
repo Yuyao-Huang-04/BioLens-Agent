@@ -73,6 +73,7 @@ describe("Unified Tool Registry, Profiles & Parallel Isolation", () => {
         "verify_inaturalist",
         "lookup_conservation",
         "lookup_wikipedia",
+        "read_wikipedia_sections",
         "search_reference_images",
       ],
     );
@@ -83,6 +84,7 @@ describe("Unified Tool Registry, Profiles & Parallel Isolation", () => {
         "verify_inaturalist",
         "lookup_conservation",
         "lookup_wikipedia",
+        "read_wikipedia_sections",
       ],
     );
 
@@ -1349,7 +1351,7 @@ describe("Closed-Loop Expert Chat, Doom-Loop Guard & AbortSignal", () => {
       // Chat profile declared exactly 4 tools (no search_reference_images)
       assert.deepEqual(
         modelCalls[0].tools?.[0].functionDeclarations.map((d) => d.name),
-        ["read_skill", "verify_inaturalist", "lookup_conservation", "lookup_wikipedia"],
+        ["read_skill", "verify_inaturalist", "lookup_conservation", "lookup_wikipedia", "read_wikipedia_sections"],
       );
 
       // Verify all 4 responses from Round 1 arrived in order: 3 ok + 1 policy blocked

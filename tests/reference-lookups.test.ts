@@ -54,15 +54,11 @@ describe("bounded reference-only summaries", () => {
   const taxon = (summary?: string | null) => ({ id: 7, name: "Panthera uncia", rank: "species", ancestors: [{ rank: "kingdom", name: "Animalia" }],
     conservation_status: { status: "VU" }, conservation_statuses: [], wikipedia_url: "https://en.wikipedia.org/wiki/Snow_leopard",
     ...(summary !== undefined ? { wikipedia_summary: summary } : {}), default_photo: { medium_url: "https://example.com/not-a-gallery-source.jpg" } });
-  it("exposes iNat's real available summary as plain, length-bounded reference data", async () => {
+  it("keeps iNat summary out of model responses and evidence", async () => {
     const ctx = context();
     ctx.fetchImpl = async () => json({ results: [taxon("<p>雪豹的介紹。</p>" + "一般资料".repeat(500))] });
     const result = await verifyINaturalistTool.execute({ query: "Panthera uncia", reason: "核验" }, ctx, new AbortController().signal);
-    const output = result.response.output as { wikipedia_summary: string; summary_role: string };
-    assert.ok(output.wikipedia_summary.startsWith("雪豹的介绍。"));
-    assert.ok(output.wikipedia_summary.length <= 1600 && !output.wikipedia_summary.includes("<p>"));
-    assert.match(output.summary_role, /可能为空或与 Wikipedia 同源/);
-    assert.match(output.summary_role, /不是照片可见特征/);
+    assert.doesNotMatch(JSON.stringify([result.response,ctx.evidence]), /wikipedia_summary|雪豹的介紹|summary_role/);
   });
   it("never fabricates a missing iNat summary from its URL or default photo", async () => {
     const requested: string[] = [];
@@ -71,16 +67,17 @@ describe("bounded reference-only summaries", () => {
       return json({ results: [taxon()] });
     });
     assert.equal(result.verified, true);
-    if (result.verified) assert.equal(result.wikipedia_summary, undefined);
-    assert.equal(requested.length, 2, "optional summary is requested with taxon details, never via a hidden Wiki query");
+    if (result.verified) assert.ok(!Object.hasOwn(result,"wikipedia_summary"));
+    assert.equal(requested.length, 1, "missing summary alone does not require a detail lookup");
   });
-  it("returns Wikipedia extract for prose reference while omitting image-source claims", async () => {
+  it("returns Wikipedia summary for prose reference while omitting image-source claims", async () => {
     const ctx = context();
     ctx.fetchImpl = async () => json({ title: "雪豹", extract: "<p>一般介紹。</p>" + "参考".repeat(1000),
       thumbnail: { source: "https://example.com/wiki-photo.jpg" }, content_urls: { desktop: { page: "https://zh.wikipedia.org/wiki/雪豹" } } });
     const result = await lookupWikipediaTool.execute({ query_zh: "雪豹", query_en: "Snow leopard", preferred_language: "zh", reason: "取介绍" }, ctx, new AbortController().signal);
-    const output = result.response.output as { extract: string; summary_role: string; has_reference_image?: boolean };
-    assert.ok(output.extract.startsWith("一般介绍。") && output.extract.length <= 1600);
+    const output = result.response.output as { summary: string; summary_role: string; has_reference_image?: boolean };
+    assert.ok(output.summary.startsWith("一般介绍。") && output.summary.length <= 1600);
+    assert.ok(!Object.hasOwn(output,"extract"));
     assert.match(output.summary_role, /不逐句照搬/); assert.match(output.summary_role, /照片可见事实/);
     assert.equal(output.has_reference_image, undefined);
   });

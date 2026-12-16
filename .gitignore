@@ -13,6 +13,10 @@
 # testing
 /coverage
 /eval-results/
+/evaluation/materials/*
+!/evaluation/materials/*.example.*
+!/evaluation/materials/README.md
+/evaluation/benchmarks/local/
 /.tmp/
 
 # next.js

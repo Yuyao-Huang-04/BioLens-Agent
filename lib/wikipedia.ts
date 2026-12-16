@@ -80,6 +80,9 @@ type WikipediaPageResult = {
       found: true;
       title: string;
       summary_excerpt?: string;
+      page_id?: number;
+      canonical_title?: string;
+      revision?: number;
       reference_image_url?: string;
       wikipedia_url: string;
     }
@@ -192,7 +195,7 @@ async function fetchJsonWithTimeout(
       headers: {
         Accept: "application/json",
         "Accept-Language": language === "zh" ? "zh-cn" : "en",
-        "User-Agent": "BioLensAgent/1.0 (+https://github.com/biolens-agent)",
+        "User-Agent": "BioLensAgent/2.0 (+https://github.com/biolens-agent)",
       },
       signal: controller.signal,
     });
@@ -227,6 +230,8 @@ async function fetchJsonWithTimeout(
 }
 
 type RawWikiSummary = {
+  pageid?: number;
+  revision?: number | string;
   type?: string;
   title?: string;
   displaytitle?: string;
@@ -278,6 +283,9 @@ function parseSummaryPayload(
     language,
     query: fallbackTitle,
     title,
+    canonical_title: summary.title,
+    ...(Number.isSafeInteger(summary.pageid) && Number(summary.pageid)>0 ? {page_id:summary.pageid} : {}),
+    ...(Number.isSafeInteger(Number(summary.revision)) && Number(summary.revision)>0 ? {revision:Number(summary.revision)} : {}),
     ...(summaryExcerpt ? { summary_excerpt: summaryExcerpt } : {}),
     reference_image_url: imageUrl,
     wikipedia_url: pageUrl,

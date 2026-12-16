@@ -9,12 +9,17 @@ import {
   compactChatHistoryForContextWindow,
   consumeAgentSseStream,
   CONTEXT_COMPACTION_TRIGGER_RATIO,
+  createEmptyEvidenceBag,
   GenAIServiceError,
+  lookupWikipediaTool,
   MAX_CHAT_TOOL_ROUNDS,
   MAX_IDENTIFY_TOOL_ROUNDS,
+  reconcileIdentifyEvidence,
   runAgentLoop,
   TOOL_PROFILES,
   TraceCollector,
+  verifyINaturalistTool,
+  type ToolContext,
 } from "../lib/harness";
 import type { ChatMessage, IdentifyImageInput, TraceSpan } from "../lib/schema";
 import { listSkillMetadata } from "../lib/skills";
@@ -417,11 +422,52 @@ describe("Token-Driven Context Compaction", () => {
       "最后再确认一下：这株植物适合室内散射光养护吗？",
     );
     assert.ok(compacted.summaryBlock?.includes("早期对话自动摘要"));
+      assert.ok(
+        compacted.summaryBlock?.includes("不可食用"),
+        "Critical safety warning from early turn must be retained in compacted summary",
+      );
+      assert.ok(compacted.droppedImageCount >= 1);
+  });
+
+  it("preserves user-declared record IDs and opening context anchors under tight compaction budgets", () => {
+    const filler =
+      "自然观察记录建议依次拍摄整体生境、主体全貌、关键部位特写，并避免强逆光与过度锐化。".repeat(8);
+    const messages: ChatMessage[] = [
+      { role: "user", content: "我本次野外观察记录编号是 FIELD-2026-808，拍摄海拔 2400 米，先帮我记住。" },
+      {
+        role: "assistant",
+        content:
+          "已为您记下观察记录编号 FIELD-2026-808。关键安全与核验结论：该样本属于国家一级重点保护野生动物，野外严禁惊扰。",
+      },
+      { role: "user", content: "野外拍摄光线怎么选择？" },
+      { role: "assistant", content: filler },
+      { role: "user", content: "微距防抖有什么建议？" },
+      { role: "assistant", content: filler },
+      { role: "user", content: "阴天白平衡怎么设置？" },
+      { role: "assistant", content: filler },
+      { role: "user", content: "好的，这些技巧我都记住了。" },
+      { role: "assistant", content: "不客气，随时可以继续提问。" },
+      { role: "user", content: "请复述我最早提供的记录编号以及保护级别结论。" },
+    ];
+
+    const compacted = compactChatHistoryForContextWindow({
+      messages,
+      contextWindow: 1_048_576,
+      reservedTokens: 300,
+      maxInputTokensOverride: 700,
+    });
+
+    assert.equal(compacted.compacted, true);
+    assert.ok(compacted.savedTokens > 0);
+    assert.ok(compacted.estimatedTokensAfter < compacted.estimatedTokensBefore);
     assert.ok(
-      compacted.summaryBlock?.includes("不可食用"),
-      "Critical safety warning from early turn must be retained in compacted summary",
+      compacted.summaryBlock?.includes("FIELD-2026-808"),
+      "User-declared record ID from Turn 1 must survive tight compaction",
     );
-    assert.ok(compacted.droppedImageCount >= 1);
+    assert.ok(
+      compacted.summaryBlock?.includes("国家一级"),
+      "Conservation/safety conclusion must survive tight compaction",
+    );
   });
 
   it("triggers automatic compaction inside /api/chat SSE and emits guardrail.context_compaction span", async () => {
@@ -515,5 +561,139 @@ describe("Token-Driven Context Compaction", () => {
       if (originalWindow === undefined) delete process.env.GEMINI_CONTEXT_WINDOW;
       else process.env.GEMINI_CONTEXT_WINDOW = originalWindow;
     }
+  });
+});
+
+describe("Visual Uncertainty & Anti-Evidence-Amplification Guardrails", () => {
+  function makeToolCtx(fetchImpl: typeof fetch): ToolContext {
+    return {
+      profile: "identify",
+      catalog: listSkillMetadata(),
+      signal: new AbortController().signal,
+      loadedSkills: new Map(),
+      evidence: createEmptyEvidenceBag(),
+      maxSkills: 2,
+      fetchImpl,
+      initiator: "model",
+    };
+  }
+
+  it("emits anti-confirmation-bias, multi-species ambiguity, and cross-source species conflict warnings without false positives on synonyms", async () => {
+    const fetchMock: typeof fetch = async (input) => {
+      const url = String(input);
+      if (url.includes("api.inaturalist.org/v1/taxa?")) {
+        if (url.includes("Boletus%20alpha")) {
+          return jsonResponse({
+            results: [{ id: 90001, name: "Boletus alpha", rank: "species", preferred_common_name: "甲种" }],
+          });
+        }
+        if (url.includes("Boletus%20beta")) {
+          return jsonResponse({
+            results: [{ id: 90002, name: "Boletus beta", rank: "species", preferred_common_name: "乙种" }],
+          });
+        }
+        if (url.includes("Greta%20oto")) {
+          return jsonResponse({
+            results: [{ id: 148756, name: "Greta morgane oto", rank: "subspecies", preferred_common_name: "玻璃翅蝶" }],
+          });
+        }
+      }
+      if (url.includes("api.inaturalist.org/v1/taxa/")) {
+        return jsonResponse({ results: [] });
+      }
+      if (url.includes("zh.wikipedia.org/api/rest_v1/page/summary/")) {
+        if (url.includes(encodeURIComponent("物种丙"))) {
+          return jsonResponse({
+            title: "物种丙",
+            extract: "物种丙（学名：Suillellus gamma）是一种常见真菌。",
+            content_urls: { desktop: { page: "https://zh.wikipedia.org/wiki/Suillellus_gamma" } },
+          });
+        }
+        if (url.includes(encodeURIComponent("玻璃翅蝶"))) {
+          return jsonResponse({
+            title: "玻璃翅蝶",
+            extract: "玻璃翅蝶（学名：Greta oto，现并入 Greta morgane）是一种蝴蝶。",
+            content_urls: { desktop: { page: "https://zh.wikipedia.org/wiki/Greta_oto" } },
+          });
+        }
+      }
+      return jsonResponse({}, 404);
+    };
+
+    const signal = new AbortController().signal;
+    const ctx = makeToolCtx(fetchMock);
+    const r1 = await verifyINaturalistTool.execute(
+      { query: "Boletus alpha", reason: "核验候选甲" },
+      ctx,
+      signal,
+    );
+    const g1 = (r1.response.output as { evidence_guidance?: string[] }).evidence_guidance ?? [];
+    assert.ok(g1.some((line) => line.includes("不能单独证明照片个体就是该物种")));
+    assert.ok(!g1.some((line) => line.includes("多个不同候选物种")));
+
+    const r2 = await verifyINaturalistTool.execute(
+      { query: "Boletus beta", reason: "核验候选乙" },
+      ctx,
+      signal,
+    );
+    const g2 = (r2.response.output as { evidence_guidance?: string[] }).evidence_guidance ?? [];
+    assert.ok(g2.some((line) => line.includes("多个不同候选物种")));
+
+    const wConflict = await lookupWikipediaTool.execute(
+      { preferred_language: "zh", query_zh: "物种丙", query_en: "Suillellus gamma", reason: "查询百科" },
+      ctx,
+      signal,
+    );
+    const conflictWarning = (wConflict.response.output as { cross_source_warning?: string }).cross_source_warning;
+    assert.ok(conflictWarning?.includes("Suillellus gamma"));
+    assert.ok(conflictWarning?.includes("Boletus beta"));
+
+    // Synonym case: Greta oto -> Greta morgane oto should NOT raise a cross-source conflict.
+    const synCtx = makeToolCtx(fetchMock);
+    await verifyINaturalistTool.execute(
+      { query: "Greta oto", reason: "核验玻璃翅蝶" },
+      synCtx,
+      signal,
+    );
+    const wSyn = await lookupWikipediaTool.execute(
+      { preferred_language: "zh", query_zh: "玻璃翅蝶", query_en: "Greta oto", reason: "查询玻璃翅蝶" },
+      synCtx,
+      signal,
+    );
+    assert.equal(
+      (wSyn.response.output as { cross_source_warning?: string }).cross_source_warning,
+      undefined,
+    );
+  });
+
+  it("strips stale species verification bindings when reconciliation sees needs_more_info", async () => {
+    const res = await reconcileIdentifyEvidence({
+      payload: {
+        status: "needs_more_info",
+        identification: {
+          category: "fungi",
+          common_name: "牛肝菌科",
+          scientific_name: "Boletaceae",
+          confidence: 0.62,
+          taxonomy: { family: "牛肝菌科 (Boletaceae)", genus: "" },
+          key_visual_features: ["仅见纵切面蓝变"],
+          risk_notes: "图像识别不能作为可食用依据。",
+          habitat_and_care: "",
+          verification: {
+            source: "inaturalist",
+            taxon_id: 553907,
+            wikipedia_url: "https://zh.wikipedia.org/wiki/test",
+            reference_images: [{ url: "https://upload.wikimedia.org/wikipedia/commons/a.jpg", title: "mock", source: "wikimedia_commons" }],
+          },
+        },
+        reply_markdown: "仅见纵切面无法定种，请补拍完整菌盖与菌柄表皮。",
+        clarification_questions: ["请补拍完整菌盖表面和菌柄表面"],
+      },
+      evidence: createEmptyEvidenceBag(),
+    });
+    assert.equal(res.payload.identification?.verification?.source, "unverified");
+    assert.equal(res.payload.identification?.verification?.taxon_id, undefined);
+    assert.equal(res.payload.identification?.verification?.wikipedia_url, undefined);
+    assert.deepEqual(res.payload.identification?.verification?.reference_images, []);
   });
 });

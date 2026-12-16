@@ -1,4 +1,4 @@
-import { experimentScope } from "./experiment";
+import { trialScope } from "./trial-scope";
 import type { FunctionCall, FunctionDeclaration, Part } from "@google/genai";
 import type { PipelineTraceStep } from "../schema";
 import type { SkillMetadata } from "../skills";
@@ -9,6 +9,7 @@ import {
   LookupConservationArgsSchema,
   lookupConservationTool,
   lookupWikipediaTool,
+  readWikipediaSectionsTool,
   readSkillTool,
   searchReferenceImagesTool,
   verifyINaturalistTool,
@@ -421,7 +422,7 @@ export class ToolRegistry {
             durationMs: item.durationMs,
             detail: item.outcome.detail,
             input: sanitizedInput,
-            output: item.outcome.response,
+            output: item.outcome.traceOutput ?? item.outcome.response,
             errorCode: item.outcome.errorCode,
             attributes: {
               tool: toolName,
@@ -442,7 +443,7 @@ export class ToolRegistry {
               status: item.outcome.status,
               duration_ms: item.durationMs,
               detail: item.outcome.detail,
-              output: sanitizeTraceValue(item.outcome.response),
+              output: sanitizeTraceValue(item.outcome.traceOutput ?? item.outcome.response),
               ...(item.outcome.errorCode ? { error_code: item.outcome.errorCode } : {}),
             });
           }
@@ -496,7 +497,7 @@ export class ToolRegistry {
           const span = activeSpan?.end({
             status: outcome.status,
             detail: outcome.detail,
-            output: outcome.response,
+            output: outcome.traceOutput ?? outcome.response,
             cacheHit: outcome.cacheHit,
             errorCode: outcome.errorCode,
           });
@@ -512,7 +513,7 @@ export class ToolRegistry {
               status: outcome.status,
               duration_ms: durationMs,
               detail: outcome.detail,
-              output: sanitizeTraceValue(outcome.response),
+              output: sanitizeTraceValue(outcome.traceOutput ?? outcome.response),
               ...(typeof outcome.cacheHit === "boolean"
                 ? { cache_hit: outcome.cacheHit }
                 : {}),
@@ -639,18 +640,18 @@ export class ToolRegistry {
         }
     };
 
-    let tail = Promise.resolve();
-    const schedule = (item: PreparedExecution) => {
-      if (!experimentScope.getStore()?.serial) return execute(item);
-      const next = tail.then(() => execute(item));
-      tail = next.then(() => {}, () => {});
-      return next;
+    let queue = Promise.resolve();
+    const launch = (item: PreparedExecution) => {
+      if (!trialScope.getStore()?.serial) return execute(item);
+      const work = queue.then(() => execute(item));
+      queue = work.then(() => undefined, () => undefined);
+      return work;
     };
     // Launch all valid iNaturalist calls first so dependency lookup is insensitive to
     // the order of native functionCalls. Requests still overlap with unrelated tools.
     for (const item of prepared) {
       if (item.kind !== "run" || item.tool.name !== "verify_inaturalist") continue;
-      const execution = schedule(item);
+      const execution = launch(item);
       executions.set(item.signature, execution);
       const query = (item.parsedArgs as { query?: string }).query ?? "";
       inatDependencies.set(query, [...(inatDependencies.get(query) ?? []), execution]);
@@ -659,7 +660,7 @@ export class ToolRegistry {
       if (item.kind !== "run") return execute(item);
       const existing = executions.get(item.signature);
       if (existing) return existing;
-      const execution = schedule(item);
+      const execution = launch(item);
       executions.set(item.signature, execution);
       return execution;
     }));
@@ -745,5 +746,6 @@ export function createDefaultToolRegistry(): ToolRegistry {
     .register(verifyINaturalistTool)
     .register(lookupConservationTool)
     .register(lookupWikipediaTool)
+    .register(readWikipediaSectionsTool)
     .register(searchReferenceImagesTool);
 }

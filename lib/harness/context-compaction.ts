@@ -11,6 +11,12 @@ export const DEFAULT_PROTECTED_RECENT_MESSAGES = 6;
 const SAFETY_OR_FACT_PATTERN =
   /(?:毒|不可食用|入药|严禁|误食|宠物医院|催吐|国家[一二12]级|三有动物|濒危|极危|易危|近危|IUCN|保护名录|改判|置信度|学名)/;
 
+const USER_ANCHOR_PATTERN =
+  /(?:编号|记录号|档案号|标本号|样本号|单号|代号|代码|标签|记住|记下|帮我记|务必保留|拍摄日期|拍摄时间|地点|位置|海拔|坐标|经度|纬度|生境|过敏|孕妇|儿童|家有|宠物|\bID\b|\bNo\.?\s*#?\d|\b[A-Z]{2,}[_-][A-Z0-9_-]{2,}\b)/i;
+
+const STRUCTURED_ID_PATTERN =
+  /(?:\b[A-Z]{2,}[_-][A-Z0-9_-]{2,}\b|(?:编号|记录号|档案号|标本号|样本号|单号|代号)\s*[：:是]?\s*[A-Za-z0-9_-]{3,})/;
+
 export type ContextCompactionOptions = {
   messages: ChatMessage[];
   contextWindow: number;
@@ -86,6 +92,55 @@ function extractPriorityFacts(messages: ChatMessage[]): string[] {
   return facts;
 }
 
+function extractUserAnchors(messages: ChatMessage[]): string[] {
+  const anchors: string[] = [];
+  const seen = new Set<string>();
+
+  const pushIfNew = (seg: string) => {
+    const clipped = truncateExcerpt(seg, 110);
+    const key = clipped.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      anchors.push(clipped);
+    }
+  };
+
+  // First pass: capture explicit user-declared identifiers, metadata, constraints, or memory requests.
+  for (const msg of messages) {
+    if (msg.role !== "user") continue;
+    const segments = msg.content
+      .split(/[。！？\n]+/)
+      .map((s) => compactWhitespace(s))
+      .filter((s) => s.length >= 4 && USER_ANCHOR_PATTERN.test(s));
+
+    for (const seg of segments) {
+      pushIfNew(seg);
+      if (anchors.length >= 4) return anchors;
+    }
+  }
+
+  // Second pass: capture structured identifiers confirmed by the assistant if not already covered.
+  const combinedLower = anchors.join(" ").toLowerCase();
+  for (const msg of messages) {
+    if (msg.role !== "assistant") continue;
+    const segments = msg.content
+      .split(/[。！？\n]+/)
+      .map((s) => compactWhitespace(s))
+      .filter((s) => s.length >= 4 && STRUCTURED_ID_PATTERN.test(s));
+
+    for (const seg of segments) {
+      const codeMatch = seg.match(/\b[A-Z]{2,}[_-][A-Z0-9_-]{2,}\b/);
+      if (codeMatch && combinedLower.includes(codeMatch[0].toLowerCase())) {
+        continue;
+      }
+      pushIfNew(seg);
+      if (anchors.length >= 4) return anchors;
+    }
+  }
+
+  return anchors;
+}
+
 function buildStructuredSummary(
   olderMessages: ChatMessage[],
   maxSummaryChars: number,
@@ -97,6 +152,11 @@ function buildStructuredSummary(
 
   const header = `【早期对话自动摘要（已触发 Token 阈值压缩，共折叠 ${olderMessages.length} 条早期消息${droppedImageCount > 0 ? `，含 ${droppedImageCount} 张历史照片` : ""}）】`;
   const lines: string[] = [header];
+
+  const userAnchors = extractUserAnchors(olderMessages);
+  if (userAnchors.length > 0) {
+    lines.push(`- 用户声明与关键记录：${userAnchors.join("；")}`);
+  }
 
   const priorityFacts = extractPriorityFacts(olderMessages);
   if (priorityFacts.length > 0) {
@@ -129,22 +189,36 @@ function buildStructuredSummary(
   const budget = Math.max(240, maxSummaryChars);
   let currentLen = lines.join("\n").length;
 
-  // Keep the most recent exchanges within the older window if the character budget is tight.
-  const selectedExchanges: string[] = [];
-  for (let i = exchangeLines.length - 1; i >= 0; i -= 1) {
+  // Preserve the opening turn when it fits, then fill remaining space with the most recent older exchanges.
+  let keptFirst = false;
+  const selectedTail: string[] = [];
+  if (exchangeLines.length > 0 && currentLen + exchangeLines[0].length + 1 <= budget) {
+    keptFirst = true;
+    currentLen += exchangeLines[0].length + 1;
+  }
+
+  const tailStart = keptFirst ? 1 : 0;
+  for (let i = exchangeLines.length - 1; i >= tailStart; i -= 1) {
     const line = exchangeLines[i];
     if (currentLen + line.length + 1 > budget) {
       break;
     }
-    selectedExchanges.unshift(line);
+    selectedTail.unshift(line);
     currentLen += line.length + 1;
   }
 
-  const omittedTurns = exchangeLines.length - selectedExchanges.length;
-  if (omittedTurns > 0) {
-    lines.push(`- （另有更早的 ${omittedTurns} 轮常规问答已省略）`);
+  const omittedTurns = exchangeLines.length - (keptFirst ? 1 : 0) - selectedTail.length;
+  if (keptFirst) {
+    lines.push(exchangeLines[0]);
   }
-  lines.push(...selectedExchanges);
+  if (omittedTurns > 0) {
+    lines.push(
+      keptFirst
+        ? `- （另有中间的 ${omittedTurns} 轮常规问答已省略）`
+        : `- （另有更早的 ${omittedTurns} 轮常规问答已省略）`,
+    );
+  }
+  lines.push(...selectedTail);
 
   return {
     summaryBlock: lines.join("\n"),

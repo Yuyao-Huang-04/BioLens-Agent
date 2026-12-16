@@ -1,4 +1,3 @@
-import { experimentScope } from "@/lib/harness/experiment";
 import { NextResponse } from "next/server";
 import { normalizeAnimalProfile } from "@/lib/animal-profile";
 import { animalTagsToMarkdown, normalizeAnimalTags } from "@/lib/animal-tags";
@@ -33,6 +32,7 @@ import {
 } from "@/lib/mock-data";
 import { normalizePlantProfile, plantProfileToMarkdown } from "@/lib/plant-profile";
 import type { ReferenceGalleryPrefetch } from "@/lib/harness/gallery-prefetch";
+import { trialScope } from "@/lib/harness/trial-scope";
 import { addTokenUsage } from "@/lib/harness/model-client";
 import {
   appendRiskNotes,
@@ -246,10 +246,10 @@ async function executeIdentifyPipeline(params: {
   }
 
   // Step 3: Reconcile closed-loop tool evidence with deterministic verification & safety invariants
-  const experiment = experimentScope.getStore();
-  const reconciled = experiment?.reconcile === false ? { payload, trace: [] } : await params.budget.run((stageSignal) => reconcileIdentifyEvidence({
+  const trial = trialScope.getStore();
+  const reconciled = trial?.reconcile === false ? { payload, trace: [] } : await params.budget.run((stageSignal) => reconcileIdentifyEvidence({
     payload,
-    evidence: experiment?.refresh ? { ...gemmaResult.evidence, identities: [], inaturalist: [], conservation: [] } : gemmaResult.evidence,
+    evidence: trial?.refresh ? { ...gemmaResult.evidence, identities: [], inaturalist: [], conservation: [] } : gemmaResult.evidence,
     coords,
     userNote: input.userNote,
     signal: stageSignal,

@@ -1,0 +1,7 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "thinking": "MEDIUM",
+  "judge": {"provider":"gemini","model":"gemini-4-hydrogen","thinking":"HIGH","vision":true},
+  "intervalMs": 0,
+  "seed": "biolens-v2"
+}

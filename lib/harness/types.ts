@@ -23,6 +23,7 @@ export const TOOL_NAMES = [
   "verify_inaturalist",
   "lookup_conservation",
   "lookup_wikipedia",
+  "read_wikipedia_sections",
   "search_reference_images",
 ] as const;
 
@@ -102,6 +103,7 @@ export type ToolContext = {
 };
 
 export type ToolExecutionOutcome = {
+  traceOutput?: Record<string, unknown>;
   ok: boolean;
   status: "ok" | "skipped" | "degraded";
   response: Record<string, unknown>;

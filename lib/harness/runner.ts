@@ -14,7 +14,7 @@ import {
 } from "../model-spec";
 import type { ActiveSkill, PipelineTraceStep, TokenUsage } from "../schema";
 import { buildSkillCatalogPrompt, listSkillMetadata, MAX_ACTIVE_SKILLS, readSkill } from "../skills";
-import { experimentScope } from "./experiment";
+import { trialScope } from "./trial-scope";
 import { safeParseIdentifyAnswer } from "../safe-json";
 import { abortable, createRunBudgetError } from "./request-budget";
 import type { AgentEventListener } from "./events";
@@ -93,20 +93,22 @@ export async function runAgentLoop(
     throw createAbortedError();
   }
 
-  const experiment = experimentScope.getStore();
-  const baseProfile =
+  const trial = trialScope.getStore();
+  const base =
     typeof options.profile === "string"
       ? getToolProfile(options.profile)
       : options.profile;
-  const profile = experiment && experiment.capabilities !== "all"
-    ? { ...baseProfile, allowedTools: baseProfile.allowedTools.filter(t => experiment.capabilities === "skills" && t === "read_skill") }
-    : baseProfile;
+  const profile = trial && trial.tools !== "all" ? {
+    ...base, allowedTools: base.allowedTools.filter(name => trial.tools === "skills" && name === "read_skill"),
+  } : trial?.wiki === "summary" ? {
+    ...base, allowedTools: base.allowedTools.filter(name => name !== "read_wikipedia_sections"),
+  } : base;
   const registry = options.registry ?? createDefaultToolRegistry();
-  const catalog = experiment?.capabilities === "none" ? [] : listSkillMetadata();
+  const catalog = trial?.tools === "none" ? [] : listSkillMetadata();
   const declarations = registry.buildFunctionDeclarations(profile, catalog);
-  const systemInstruction = experiment?.capabilities === "none" ? "仅依据用户提供的材料回答，无法访问工具，不得声称已经外部核验。"
-    : experiment?.capabilities === "skills" ? buildSkillCatalogPrompt(catalog, { maxToolRounds: profile.maxRounds }) + "\n仅可读取领域规范，无外部查询。"
-    : buildHarnessSystemInstruction(catalog, profile, experiment?.eager ? catalog.map(s => readSkill(s.id).body) : undefined);
+  const systemInstruction = trial?.tools === "none" ? "根据用户材料作答，不能声称已查库。"
+    : trial?.tools === "skills" ? buildSkillCatalogPrompt(catalog, { maxToolRounds: profile.maxRounds }) + "\n仅可读取领域规范。"
+    : buildHarnessSystemInstruction(catalog, profile, trial?.eager ? catalog.map(s => readSkill(s.id).body) : undefined);
   const ai = new GoogleGenAI({ apiKey: getApiKey() });
   const modelSpec = resolveModelSpec(options.modelId, {
     thinkingLevel: options.thinkingLevel,
@@ -217,7 +219,7 @@ export async function runAgentLoop(
 
   const contents = [...options.initialContents];
   const loadedSkills = new Map<string, ActiveSkill>();
-  if (experiment?.eager) for (const { id, title } of catalog) loadedSkills.set(id, { id, title: title ?? id });
+  if (trial?.eager) for (const s of catalog) loadedSkills.set(s.id, { id: s.id, title: s.title ?? s.id });
   const evidence = createEmptyEvidenceBag();
   const tracking = createBatchTrackingState();
   const toolCalls: ToolCallRecord[] = [];
@@ -227,7 +229,7 @@ export async function runAgentLoop(
   };
   let forceFinalAnswer = false;
   const finalizationChecks = new Set<string>();
-  const galleryPrefetch: ReferenceGalleryPrefetch | undefined = experiment?.reconcile !== false && options.prefetchReferenceGallery && profile.name === "identify" ? new ReferenceGalleryPrefetch({
+  const galleryPrefetch: ReferenceGalleryPrefetch | undefined = trial?.reconcile !== false && options.prefetchReferenceGallery && profile.name === "identify" ? new ReferenceGalleryPrefetch({
     fetchImpl: options.fetchImpl ?? fetch, signals: [options.signal, runController.signal], collector,
     maxStarts: profile.perToolMaxCalls.search_reference_images ?? 2,
     deadlineMs: runStartedAt + maxWallTimeMs, contextWindow: modelSpec.contextWindow,
@@ -309,7 +311,7 @@ export async function runAgentLoop(
       });
       const answerStream = profile.name === "identify" ? new IdentifyAnswerStream({
         ctx: toolCtx, attemptedChecks: finalizationChecks, emit: emitAnswer,
-        canCompleteEvidence: () => experiment?.repair !== false && allowTools && totalTokensUsed() < maxTotalTokens && Date.now() - runStartedAt < softWallTimeMs,
+        canCompleteEvidence: () => trial?.repair !== false && allowTools && totalTokensUsed() < maxTotalTokens && Date.now() - runStartedAt < softWallTimeMs,
       }) : undefined;
       try {
         response = await abortable(runController.signal, () => generateModelTurn({
@@ -430,12 +432,12 @@ export async function runAgentLoop(
           });
           throw err;
         }
-        const identity = profile.name === "identify" && experiment?.repair !== false ? recordIdentifyIdentity(answerText, toolCtx) : undefined;
+        const identity = profile.name === "identify" ? recordIdentifyIdentity(answerText, toolCtx) : undefined;
         if (identity) collector.recordSpan({ name: "guardrail.identity_reuse", kind: "guardrail", round: roundNumber,
           parentSpanId: turnSpan.spanId, status: "ok", durationMs: 0,
           detail: `模型判断名称变化仍指向同一识别对象，复用实际查询「${identity.query}」的证据；不提升数据库实际核验层级。理由：${identity.reason}`,
           output: identity });
-        const finalization = profile.name === "identify" && experiment?.repair !== false
+        const finalization = trial?.repair !== false && profile.name === "identify"
           ? planIdentifyFinalization(answerText, toolCtx, finalizationChecks)
           : null;
         const missingChecks = finalization?.calls ?? [];
@@ -443,9 +445,8 @@ export async function runAgentLoop(
         const canCompleteEvidence = allowTools &&
           totalTokensUsed() < maxTotalTokens && Date.now() - runStartedAt < softWallTimeMs;
 
-        experiment?.onAnswer({ round: roundNumber, text: answerText, tokens: cumulativeUsage.total_tokens,
-          draft: pendingChecks.length > 0 && canCompleteEvidence, missing: pendingChecks.map(c => c.name ?? ""),
-          evidence, skills: [...loadedSkills.keys()] });
+        trial?.snapshot({ round: roundNumber, text: answerText, tokens: cumulativeUsage.total_tokens,
+          missing: pendingChecks.map(c => c.name ?? ""), withheld: pendingChecks.length > 0 && canCompleteEvidence });
         if (pendingChecks.length > 0 && canCompleteEvidence) {
           answerStream?.discard();
           const detail = `当前答复暂作草稿，定稿前补齐 ${pendingChecks.map((call) => call.name).join("、")}，证据回流后由模型重新生成报告。`;
@@ -621,7 +622,7 @@ export async function runAgentLoop(
         },
       });
 
-      const canSupplement = () => experiment?.companions !== false && Date.now() - runStartedAt < softWallTimeMs && totalTokensUsed() < maxTotalTokens;
+      const canSupplement = () => trial?.supplement !== false && Date.now() - runStartedAt < softWallTimeMs && totalTokensUsed() < maxTotalTokens;
       const references = planReferenceLookups(calls, toolCtx);
       if (references.target) galleryTarget = references.target;
       const referenceCalls = canSupplement() ? references.calls.slice(0, Math.max(0, profile.maxCallsPerTurn - calls.length)) : [];

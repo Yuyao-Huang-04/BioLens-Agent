@@ -10,7 +10,6 @@ import {
   estimateTextTokens,
 } from "./context-window";
 import { compactChatHistoryForContextWindow } from "./harness/context-compaction";
-import { experimentScope } from "./harness/experiment";
 import type { AgentEventListener } from "./harness/events";
 import {
   assertResponseAllowed,
@@ -33,6 +32,7 @@ import {
 } from "./model-spec";
 import { extractOutermostJsonObject } from "./safe-json";
 import { listSkillMetadata } from "./skills";
+import { trialScope } from "./harness/trial-scope";
 import type {
   ActiveSkill,
   ChatIdentificationContext,
@@ -65,7 +65,7 @@ export function buildIdentifyPromptText(input: {
   context?: IdentifyContext;
   previousAnalysis?: PreviousAnalysis;
 }): string {
-  const experiment = experimentScope.getStore();
+  const trial = trialScope.getStore();
   const contextLines: string[] = [];
   if (input.context?.capturedAt) {
     contextLines.push(`- 拍摄时间：${input.context.capturedAt}`);
@@ -111,16 +111,18 @@ export function buildIdentifyPromptText(input: {
     input.userNote?.trim() ? `【用户说明】\n${input.userNote.trim()}` : "",
     contextLines.length ? `【拍摄环境】\n${contextLines.join("\n")}` : "",
     previousBlock,
-    experiment?.capabilities === "none" ? "【流程】直接根据照片和补充资料判断，不调用工具。" :
-    experiment?.capabilities === "skills" ? "【流程】按需读取 read_skill 规范，依据照片判断，无外部数据库。" :
-    "【流程】先观察照片初判类群；植物、动物、真菌、昆虫/节肢动物必须先调用 read_skill，再细分鉴别。候选明确后并发查 iNaturalist、Wikipedia、Commons 和保护名录。iNaturalist 只查可靠拉丁学名，同时附带具体常用名、英文检索词与可见特征。等文字核验及保护结论回流后写正文；extract/summary 仅作参考，不照搬，不冒充照片事实。三张参考图只用 Commons，后台视觉审核与正文并行，不等图、不因缺图重写。真正改判须补查；同一对象名称变化按证据复用。工具失败保守定稿、不反复重试；非生物或已确定需补拍时无需外部查库。".replace("必须先调用 read_skill", experiment?.eager ? "使用已载入的规范" : "必须先调用 read_skill"),
-    "【状态】非生物设 not_organism，省略 identification；置信度 < 0.75 设 needs_more_info，给出 1~3 条具体补拍或观察问题；否则设 identified，clarification_questions 为空数组。不要猜造看不到的特征。",
+    trial?.tools === "none" ? "依据输入判断并提供专业说明，无工具可用。" :
+    trial?.tools === "skills" ? "按需调用 read_skill，依据输入判断，无外部查库。" :
+    "【流程】先观察照片初判类群；植物、动物、真菌、昆虫/节肢动物必须先调用 read_skill，再细分鉴别。候选明确后并发查 iNaturalist、Wikipedia、Commons 和保护名录。iNaturalist 只查可靠拉丁学名，同时附带具体常用名、英文检索词与可见特征。等文字核验及保护结论回流后写正文；百科摘要和已读取章节仅作参考，不照搬，不冒充照片事实。三张参考图只用 Commons，后台视觉审核与正文并行，不等图、不因缺图重写。真正改判须补查；同一对象名称变化按证据复用。工具失败保守定稿、不反复重试；非生物或已确定需补拍时无需外部查库。",
+    "【状态】非生物设 not_organism，省略 identification；缺失关键鉴别部位或跨源核验冲突无法定种时，切勿强猜，应将置信度 < 0.75 设 needs_more_info 并给 1~3 条补拍问题；特征清晰确证时设 identified，clarification_questions 为空。严格忠实于照片实际画面，不猜造特征、不把百科常识脑补进照片。",
     "【安全】图像识别不能作为食用或入药依据。真菌不得断言安全食用，已知或疑似有毒时明确说明具体风险。毒性、宠物风险、致敏、蛰刺及保护事项须明确预警；宠物疑似误食或有异常症状时建议联系宠物医院，避免自行催吐。",
     "【输出】仅输出合法 JSON，无围栏及额外说明。先写 status；identified 时 identification 的 category、common_name、scientific_name、confidence 放在正文前。文本用简体中文（学名除外），不用 LaTeX；杂交用 ×，勾选用 ✓。学名使用可确认的规范种名或属名；iNaturalist 只用该拉丁学名查询。",
     "通用结构如下；status 取 identified/needs_more_info/not_organism，category 取 plant/animal/fungi/insect/other，confidence 为 0~1。taxonomy 按可确认情况填写 kingdom/phylum/class/order/family/genus/species（优先“中文名 (拉丁名)”格式），无法确认或缺失的层级留空字符串，不编造也不强凑中间层级。risk_notes 仅写有依据的具体毒性、接触或保护注意事项，无则留空，不给通用安全评级。仅补入当前类群已读取 Skill 要求的扩展字段，不混入其他类群字段：",
     '{"status":"identified","identification":{"category":"other","common_name":"中文常用名","scientific_name":"","confidence":0.75,"taxonomy":{"kingdom":"","phylum":"","class":"","order":"","family":"中文科名 (拉丁科名)","genus":"中文属名 (拉丁属名)","species":""},"key_visual_features":["图中可见特征"],"risk_notes":"","habitat_and_care":"生境或养护建议"},"reply_markdown":"辨识总结与必要安全提醒","clarification_questions":[]}',
   ]
     .filter(Boolean)
+    .map(line => trial?.eager && line.startsWith("【流程】") ? line.replace("必须先调用 read_skill", "使用已提供的规范") :
+      trial?.tools === "none" && line.startsWith("通用结构") ? line.split("仅补入")[0] : line)
     .join("\n");
 }
 
@@ -434,7 +436,7 @@ export function buildChatContents(input: {
     "3. 若信息不足以确定某项细节，请坦诚说明并告知需要补充观察的部位。",
     "4. 若本轮已提供原始样本照片且用户在对话中上传了新照片，请将新照片与原始样本照片逐项比对形态特征后作答；切勿忽略初始识别照片。",
     "5. 严禁使用 LaTeX 数学语法或美元符号（$）包裹文字、百分比或符号（例如 $\\text{99\\%}$、$\\rightarrow$），请直接使用普通文本、百分号（%）及标准符号（如 →、×、≥、℃）。勾选标记请直接使用 ✓，不要输出 \\checkmark。",
-    experimentScope.getStore() && experimentScope.getStore()?.capabilities !== "all" ? "" :
+    ["skills", "none"].includes(trialScope.getStore()?.tools ?? "") ? "" :
       "6. 如用户追问物种在当地是否常见、保护名录归属或百科详情，可主动调用 verify_inaturalist、lookup_conservation 或 lookup_wikipedia 核验后再作答。",
   ]
     .filter(Boolean)
@@ -638,15 +640,13 @@ export async function chatWithGemma(input: {
     specimenImageTokens +
     320;
 
-  const exp = experimentScope.getStore();
+  const historyLimit = trialScope.getStore()?.historyLimit ?? input.compactionMaxInputTokens;
   const compaction = compactChatHistoryForContextWindow({
     messages: input.messages,
     contextWindow: modelSpec.contextWindow,
     reservedTokens,
-    ...(exp?.noCompaction ? { maxInputTokensOverride: Number.MAX_SAFE_INTEGER }
-      : exp?.compactAt ? { maxInputTokensOverride: exp.compactAt }
-      : typeof input.compactionMaxInputTokens === "number"
-      ? { maxInputTokensOverride: input.compactionMaxInputTokens }
+    ...(typeof historyLimit === "number"
+      ? { maxInputTokensOverride: historyLimit }
       : {}),
   });
 

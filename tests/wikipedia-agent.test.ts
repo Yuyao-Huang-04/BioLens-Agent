@@ -172,6 +172,7 @@ async function runPipeline(fixture: Fixture = {}) {
         content_urls: { desktop: { page: `https://${url.hostname}/wiki/${encodeURIComponent(query)}` } },
       });
     }
+    if (["zh.wikipedia.org", "en.wikipedia.org"].includes(url.hostname) && url.pathname === "/w/api.php" && url.searchParams.get("action") === "parse") return json({}, 404);
     if (["zh.wikipedia.org", "en.wikipedia.org"].includes(url.hostname) && url.pathname === "/w/api.php" &&
       (fixture.wikiMissing || (fixture.wikiZhMissing && url.hostname === "zh.wikipedia.org"))) {
       return json(["query", [], [], []]);

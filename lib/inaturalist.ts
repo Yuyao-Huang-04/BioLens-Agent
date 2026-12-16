@@ -19,7 +19,6 @@ export type INaturalistVerifyResult =
       reference_image_url?: string;
       reference_image?: ReferenceImage;
       wikipedia_url?: string;
-      wikipedia_summary?: string;
       conservation_status?: string;
       iucn_global?: { category: string; source_url: string; taxon_name: string };
       taxon_names?: string[];
@@ -138,7 +137,7 @@ async function fetchJsonWithTimeout(
       method: "GET",
       headers: {
         Accept: "application/json",
-        "User-Agent": "BioLensAgent/1.0 (+https://github.com/biolens-agent)",
+        "User-Agent": "BioLensAgent/2.0 (+https://github.com/biolens-agent)",
       },
       signal,
     });
@@ -158,7 +157,6 @@ type RawTaxon = {
   ancestors?: RawTaxon[];
   preferred_common_name?: string;
   wikipedia_url?: string;
-  wikipedia_summary?: string | null;
   threatened?: boolean;
   default_photo?: {
     id?: number;
@@ -328,7 +326,7 @@ export async function verifyWithINaturalist(
       typeof coords?.lng === "number" &&
       Number.isFinite(coords.lng);
 
-    const needsDetail = !Object.hasOwn(matched, "wikipedia_summary") || !matched.conservation_status || !matched.wikipedia_url ||
+    const needsDetail = !matched.conservation_status || !matched.wikipedia_url ||
       !Array.isArray(matched.conservation_statuses) ||
       !Array.isArray(matched.ancestors) || matched.ancestors.length === 0;
 
@@ -413,9 +411,6 @@ export async function verifyWithINaturalist(
             /^(https?:\/\/zh\.wikipedia\.org)\/wiki\//i,
             "$1/zh-cn/",
           )
-        : undefined,
-      wikipedia_summary: typeof enrichedTaxon.wikipedia_summary === "string"
-        ? toSimplifiedChinese(enrichedTaxon.wikipedia_summary.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim()).slice(0, 1600) || undefined
         : undefined,
       conservation_status: formatConservationStatus(
         enrichedTaxon.conservation_status,

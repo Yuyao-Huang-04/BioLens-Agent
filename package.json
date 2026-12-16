@@ -1,6 +1,6 @@
 {
   "name": "biolens-agent",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "scripts": {
     "dev": "next dev --webpack",
@@ -9,14 +9,7 @@
     "start:lan": "node scripts/start-lan.mjs",
     "lint": "eslint",
     "test": "node --import tsx --test tests/*.test.ts",
-    "eval:offline": "node --import tsx evals/cli.ts offline",
-    "eval:hybrid": "node --import tsx evals/cli.ts hybrid",
-    "eval:live": "node --import tsx evals/cli.ts live",
-    "eval:ablation": "node --import tsx evals/cli.ts ablation",
-    "eval:compare": "node --import tsx evals/cli.ts compare",
-    "eval:failures": "node --import tsx evals/cli.ts failures",
-    "eval:review": "node --import tsx evals/cli.ts review",
-    "eval:check": "npm run test && npm run eval:offline -- --strict"
+    "evaluation": "node --import tsx evaluation/cli.ts"
   },
   "dependencies": {
     "@google/genai": "^3.6.1",
@@ -25,6 +18,7 @@
     "lucide-react": "^1.85.0",
     "next": "16.4.6",
     "opencc-js": "^1.4.2",
+    "parse5": "^7.3.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-markdown": "^10.1.0",
@@ -39,6 +33,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
+    "sharp": "^0.35.6",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.15",
     "typescript": "^5"

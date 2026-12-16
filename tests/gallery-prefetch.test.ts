@@ -124,7 +124,7 @@ describe("independent Commons gallery and prose branches", { timeout: 6000 }, ()
         assert.equal(state.main.length, 3);
         assert.ok(!events.some(event => event.type === "final_result"));
         const prompt = JSON.stringify(state.main[2].contents);
-        assert.match(prompt, /WIKI_REFERENCE/); assert.match(prompt, /INAT_REFERENCE/);
+        assert.match(prompt, /WIKI_REFERENCE/); assert.doesNotMatch(prompt, /INAT_REFERENCE/);
         assert.match(prompt, /同源/); assert.match(prompt, /仅供正文参考|仅供参考|仅供正文|仅为百科参考/);
         releaseReview.resolve();
         await reading;

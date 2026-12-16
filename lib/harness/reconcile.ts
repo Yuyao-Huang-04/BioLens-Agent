@@ -76,7 +76,9 @@ export async function reconcileIdentifyEvidence(params: {
     (!sciName && !commonName)
   ) {
     if (payload.identification) payload = { ...payload, identification: { ...payload.identification,
-      verification: { ...payload.identification.verification, reference_images: [], reference_image_url: undefined,
+      verification: { ...payload.identification.verification, source: "unverified", taxon_id: undefined,
+        wikipedia_url: undefined, conservation_status: undefined,
+        reference_images: [], reference_image_url: undefined,
         reference_source: undefined, reference_title: undefined } } };
     trace.push({
       step: "inaturalist_verify",

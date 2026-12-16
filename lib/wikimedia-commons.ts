@@ -105,7 +105,7 @@ async function searchQuery(
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
     const response = await fetchImpl(`${COMMONS_API}?${params}`, {
-      headers: { Accept: "application/json", "User-Agent": "BioLensAgent/0.1 (species reference photos)" },
+      headers: { Accept: "application/json", "User-Agent": "BioLensAgent/2.0 (species reference photos)" },
       signal: controller.signal,
     });
     if (!response.ok) return { images: [], outcome: response.status === 429 ? "rate_limited" : "http_error", cached: false };
