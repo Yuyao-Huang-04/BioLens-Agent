@@ -125,7 +125,54 @@ describe("Commons species photo search", () => {
     assert.equal((await searchCommonsImages(["taxon"], 3, [], timeout)).attempts[0].outcome, "timeout");
     const invalid: typeof fetch = async () => new Response("not json");
     assert.equal((await searchCommonsImages(["taxon"], 3, [], invalid)).attempts[0].outcome, "invalid_response");
-    assert.equal((await searchCommonsImages(["taxon"], 3, [], transport({ error: { code: "maxlag" } }).fetcher)).images.length, 0);
+    const lag = await searchCommonsImages(["taxon"], 3, [], async () =>
+      new Response(JSON.stringify({ error: { code: "maxlag" } }), { headers: { "Retry-After": "60" } }));
+    assert.deepEqual(lag.attempts.map(a => a.outcome), ["maxlag"]);
+  });
+
+  it("recovers once from malformed JSON with a smaller search and the same query", async () => {
+    const limits: string[] = [];
+    const recovered = await searchCommonsImages(["Monstera deliciosa"], 3, [], async input => {
+      limits.push(new URL(String(input)).searchParams.get("gsrlimit")!);
+      return limits.length === 1 ? new Response("<html>") : json({ query: { pages: files } });
+    });
+    assert.deepEqual(limits, ["12", "6"]);
+    assert.deepEqual(recovered.attempts.map(a => a.outcome), ["invalid_response", "found"]);
+    assert.equal(recovered.images.length, 3);
+  });
+
+  it("respects cancellation during the database lag backoff", async () => {
+    const controller = new AbortController();
+    const pending = searchCommonsImages(["taxon", "alias"], 3, [], async () =>
+      json({ error: { code: "maxlag" } }), controller.signal);
+    setTimeout(() => controller.abort(), 15);
+    assert.deepEqual((await pending).attempts.map(a => a.outcome), ["maxlag"]);
+  });
+
+  it("uses the taxon's own file category when CirrusSearch is busy and isolates the cache", async () => {
+    const requests: URL[] = [];
+    const api: typeof fetch = async input => {
+      const url = new URL(String(input)); requests.push(url);
+      return url.searchParams.get("generator") === "categorymembers" ? json({ query: { pages: files } })
+        : json({ error: { code: "cirrussearch-too-busy-error" } });
+    };
+    const result = await collectReferenceGallery({ scientificName: "Monstera deliciosa", commonName: "龟背竹",
+      queries: ["Swiss cheese plant"], wikipedia: null }, api);
+    assert.equal(requests.length, 2);
+    assert.equal(requests[1].searchParams.get("gcmtitle"), "Category:Monstera deliciosa");
+    assert.equal(requests[1].searchParams.get("gcmtype"), "file");
+    assert.equal(result.commons.attempts[1].category, true);
+    assert.equal(result.images.length, 3);
+    const normal = await searchCommonsImages(["Monstera deliciosa"], 3, [], transport().fetcher);
+    assert.equal(normal.attempts[0].cached, false);
+  });
+
+  it("does not broaden a named breed to a generic category when search is busy", async () => {
+    const api = transport({ error: { code: "cirrussearch-too-busy-error" } });
+    await collectReferenceGallery({ scientificName: "Canis familiaris", commonName: "法国斗牛犬",
+      queries: ["French Bulldog", "Canis familiaris"], wikipedia: null }, api.fetcher);
+    assert.equal(api.calls[1].searchParams.get("gcmtitle"), "Category:French Bulldog");
+    assert.equal(api.calls.length, 2);
   });
 });
 

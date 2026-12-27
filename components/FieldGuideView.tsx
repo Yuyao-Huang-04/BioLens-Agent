@@ -5,13 +5,14 @@ import {
   BookOpen,
   Calendar,
   MapPin,
+  Sprout,
   Search,
   Star,
   Trash2,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type { FieldGuideEntry } from "@/lib/schema";
-import { SafeImage } from "./SafeImage";
+import { GuideCover } from "./SafeImage";
 
 type FieldGuideViewProps = {
   entries: FieldGuideEntry[];
@@ -75,19 +76,20 @@ export function FieldGuideView({
   return (
     <div className="space-y-5">
       {/* Gallery Header */}
-      <div className="rounded-3xl border border-[#E8E6DF] bg-white p-5 sm:p-6">
+      <div className="rounded-3xl border border-line bg-surface p-5 sm:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="font-editorial text-xl font-semibold tracking-tight text-[#1B241E]">
+            <h2 className="mb-1.5 flex items-center gap-2 text-xl font-semibold tracking-tight text-ink">
+              <BookOpen size={21} className="text-pine" />
               自然观察图鉴
             </h2>
-            <p className="mt-0.5 text-xs text-[#8C968E]">
-              离线持久化存于本地浏览器 · 共收录 {entries.length} 份标本档案
+            <p className="mt-0.5 text-xs text-caption">
+              已收录 {entries.length} 份标本档案 · 保存在此浏览器，可离线查看
             </p>
           </div>
           <div className="relative w-full sm:w-64">
             <Search
-              className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#8C968E]"
+              className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-caption"
               strokeWidth={1.6}
             />
             <input
@@ -95,12 +97,12 @@ export function FieldGuideView({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="检索物种名、拉丁名或地点"
-              className="min-h-[40px] w-full rounded-full border border-[#E2DFD7] bg-[#FAF9F6] pr-4 pl-10 text-xs text-[#1B241E] placeholder:text-[#8C968E] focus:border-[#1E4D36] focus:bg-white focus:outline-none"
+              className="guide-search min-h-10 w-full rounded-xl border border-line bg-canvas pr-4 pl-10 text-[13px] text-ink placeholder:text-caption focus:outline-none"
             />
           </div>
         </div>
 
-        <div className="mt-4 flex flex-wrap gap-1.5 border-t border-[#EFECE6] pt-4">
+        <div className="guide-filters mt-4 border-t border-rule pt-4">
           {(
             [
               { key: "all", label: "全部" },
@@ -115,11 +117,8 @@ export function FieldGuideView({
               key={tab.key}
               type="button"
               onClick={() => setFilter(tab.key)}
-              className={`min-h-[32px] rounded-full px-3.5 text-xs font-medium transition ${
-                filter === tab.key
-                  ? "bg-[#1E4D36] text-white"
-                  : "bg-[#F4F3EE] text-[#5B675E] hover:text-[#1B241E]"
-              }`}
+              aria-pressed={filter === tab.key}
+              className={filter === tab.key ? "control control-primary" : "control control-secondary"}
             >
               {tab.label}
             </button>
@@ -129,16 +128,16 @@ export function FieldGuideView({
 
       {/* Empty State */}
       {filtered.length === 0 ? (
-        <div className="rounded-3xl border border-[#E8E6DF] bg-white p-10 text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#F4F3EE] text-[#8C968E]">
-            <BookOpen className="h-5 w-5" strokeWidth={1.6} />
+        <div className="guide-empty rounded-3xl border border-line bg-surface px-6 py-16 text-center">
+          <div className="guide-symbol">
+            {entries.length === 0 ? <Sprout size={40} strokeWidth={1.5} /> : <Search size={32} />}
           </div>
-          <p className="font-editorial mt-3 text-base font-semibold text-[#1B241E]">
-            {entries.length === 0 ? "图鉴馆藏尚空" : "未检索到匹配档案"}
+          <p className="mt-7 text-lg font-semibold text-ink">
+            {entries.length === 0 ? "还没有收藏的物种" : "未检索到匹配档案"}
           </p>
-          <p className="mt-1 text-xs text-[#8C968E]">
+          <p className="mt-2 text-sm leading-6 text-secondary">
             {entries.length === 0
-              ? "完成一次自然生物识别后，点击「收藏」即可将其纳入私人图鉴。"
+              ? "在识别报告中点击收藏图标，就能在这里回顾你的自然观察。"
               : "尝试调整检索关键词或切换上方分类标签。"}
           </p>
         </div>
@@ -149,19 +148,15 @@ export function FieldGuideView({
             return (
               <article
                 key={entry.id}
-                className="group flex flex-col overflow-hidden rounded-3xl border border-[#E8E6DF] bg-white transition hover:border-[#1E4D36]/40"
+                className="group flex flex-col overflow-hidden rounded-3xl border border-line bg-surface transition hover:border-pine/40"
               >
                 <button
                   type="button"
                   onClick={() => onOpenEntry(entry)}
-                  className="relative aspect-[4/3] w-full overflow-hidden bg-[#F4F3EE] text-left"
+                  className="relative aspect-[4/3] w-full overflow-hidden bg-muted text-left"
                 >
-                  <SafeImage
-                    src={
-                      entry.thumbnails[0] ??
-                      id?.verification.reference_image_url
-                    }
-                    alt={id?.common_name ?? "生物标本"}
+                  <GuideCover
+                    entry={entry}
                     className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
                   />
                 </button>
@@ -173,11 +168,11 @@ export function FieldGuideView({
                       onClick={() => onOpenEntry(entry)}
                       className="min-w-0 flex-1 text-left"
                     >
-                      <h3 className="font-editorial truncate text-base font-semibold text-[#1B241E] group-hover:text-[#1E4D36]">
+                      <h3 className="font-editorial truncate text-base font-semibold text-ink group-hover:text-pine">
                         {id?.common_name ?? "未命名档案"}
                       </h3>
                       {id?.scientific_name && (
-                        <p className="font-serif-latin mt-0.5 truncate text-xs italic text-[#8C968E]">
+                        <p className="font-serif-latin mt-0.5 truncate text-xs italic text-caption">
                           {id.scientific_name}
                         </p>
                       )}
@@ -188,12 +183,12 @@ export function FieldGuideView({
                         type="button"
                         onClick={() => onToggleFavorite(entry.id)}
                         aria-label="星标收藏"
-                        className="flex h-8 w-8 items-center justify-center rounded-full text-[#8C968E] transition hover:bg-[#F4F3EE]"
+                        className="flex h-8 w-8 items-center justify-center rounded-full text-caption transition hover:bg-muted"
                       >
                         <Star
                           className={`h-4 w-4 ${
                             entry.favorite
-                              ? "fill-[#D99B26] text-[#D99B26]"
+                              ? "fill-star text-star"
                               : ""
                           }`}
                           strokeWidth={1.6}
@@ -203,14 +198,14 @@ export function FieldGuideView({
                         type="button"
                         onClick={() => setPendingDelete(entry)}
                         aria-label="删除档案"
-                        className="flex h-8 w-8 items-center justify-center rounded-full text-[#8C968E] transition hover:bg-[#FEF3F2] hover:text-[#B42318]"
+                        className="flex h-8 w-8 items-center justify-center rounded-full text-caption transition hover:bg-danger-soft hover:text-danger"
                       >
                         <Trash2 className="h-4 w-4" strokeWidth={1.6} />
                       </button>
                     </div>
                   </div>
 
-                  <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[#EFECE6] pt-2.5 text-[11px] text-[#8C968E]">
+                  <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-rule pt-2.5 text-[11px] text-caption">
                     <span className="inline-flex items-center gap-1">
                       <Calendar className="h-3 w-3" />
                       {new Date(entry.createdAt).toLocaleDateString("zh-CN")}
@@ -238,23 +233,23 @@ export function FieldGuideView({
           onClick={() => setPendingDelete(null)}
         >
           <div
-            className="w-full max-w-sm rounded-3xl border border-[#E8E6DF] bg-white p-6 shadow-xl"
+            className="w-full max-w-sm rounded-3xl border border-line bg-surface p-6 shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FEF3F2] text-[#B42318]">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-danger-soft text-danger">
                 <AlertTriangle className="h-5 w-5" strokeWidth={1.8} />
               </div>
               <div className="min-w-0">
                 <h3
                   id="delete-guide-title"
-                  className="font-editorial text-base font-semibold text-[#1B241E]"
+                  className="font-editorial text-base font-semibold text-ink"
                 >
                   确认删除这份图鉴档案？
                 </h3>
-                <p className="mt-1.5 text-xs leading-relaxed text-[#5B675E]">
+                <p className="mt-1.5 text-xs leading-relaxed text-secondary">
                   即将删除「
-                  <span className="font-medium text-[#1B241E]">
+                  <span className="font-medium text-ink">
                     {pendingDelete.result.identification?.common_name ??
                       "未命名档案"}
                   </span>
@@ -267,7 +262,7 @@ export function FieldGuideView({
               <button
                 type="button"
                 onClick={() => setPendingDelete(null)}
-                className="inline-flex min-h-[38px] items-center justify-center rounded-full border border-[#E2DFD7] bg-white px-4 text-xs font-medium text-[#5B675E] transition hover:bg-[#F4F3EE] hover:text-[#1B241E]"
+                className="inline-flex min-h-[38px] items-center justify-center rounded-full border border-edge bg-surface px-4 text-xs font-medium text-secondary transition hover:bg-muted hover:text-ink"
               >
                 取消
               </button>
@@ -277,7 +272,7 @@ export function FieldGuideView({
                   onDeleteEntry(pendingDelete.id);
                   setPendingDelete(null);
                 }}
-                className="inline-flex min-h-[38px] items-center justify-center rounded-full bg-[#B42318] px-4 text-xs font-medium text-white transition hover:bg-[#911C12]"
+                className="inline-flex min-h-[38px] items-center justify-center rounded-full bg-danger-solid px-4 text-xs font-medium text-white transition hover:bg-danger-hover"
               >
                 确认删除
               </button>

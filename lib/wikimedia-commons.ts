@@ -1,3 +1,4 @@
+import { setTimeout as delay } from "node:timers/promises";
 import type { ReferenceImage } from "./schema";
 import { referenceImageKey } from "./reference-images";
 
@@ -5,9 +6,10 @@ const COMMONS_API = "https://commons.wikimedia.org/w/api.php";
 const CACHE_TTL_MS = 60 * 60 * 1000;
 const TIMEOUT_MS = 5000;
 
-type CommonsFailure = "not_found" | "timeout" | "rate_limited" | "http_error" | "invalid_response" | "network_error";
-export type CommonsAttempt = { query: string; outcome: "found" | CommonsFailure; cached: boolean };
-type QueryResult = { images: ReferenceImage[]; outcome: "found" | CommonsFailure; cached: boolean };
+type CommonsFailure = "not_found" | "timeout" | "rate_limited" | "http_error" | "invalid_response" | "network_error" | "maxlag" | "api_error";
+export type CommonsAttempt = { query: string; outcome: "found" | CommonsFailure; cached: boolean; code?: string; category?: boolean };
+type QueryMode = "search" | "compact" | "category";
+type QueryResult = Omit<CommonsAttempt, "query"> & { images: ReferenceImage[]; retryAfterMs?: number };
 type RawFile = {
   title?: string;
   index?: number;
@@ -83,16 +85,23 @@ async function searchQuery(
   query: string,
   fetchImpl: typeof fetch,
   externalSignal?: AbortSignal,
+  mode: QueryMode = "search",
 ): Promise<QueryResult> {
   if (externalSignal?.aborted) {
     return { images: [], outcome: "timeout", cached: false };
   }
-  const key = query.toLowerCase();
+  const key = JSON.stringify([mode, query.toLowerCase()]);
   const stored = cache().get(key);
   if (stored && stored.expires > Date.now()) return { ...stored.result, cached: true };
   const params = new URLSearchParams({
-    action: "query", generator: "search", gsrsearch: `"${query.replace(/["\\]/g, " ")}" filetype:bitmap`,
-    gsrnamespace: "6", gsrlimit: "12", prop: "imageinfo", iiprop: "url|size|mime|extmetadata",
+    action: "query",
+    ...(mode === "category" ? {
+      generator: "categorymembers", gcmtitle: `Category:${query}`, gcmtype: "file", gcmlimit: "24",
+    } : {
+      generator: "search", gsrsearch: `"${query.replace(/["\\]/g, " ")}" filetype:bitmap`,
+      gsrnamespace: "6", gsrlimit: mode === "compact" ? "6" : "12",
+    }),
+    prop: "imageinfo", iiprop: "url|size|mime|extmetadata",
     iiurlwidth: "960", iiextmetadatafilter: "Artist|LicenseShortName|LicenseUrl|ImageDescription",
     iiextmetadatalanguage: "en", format: "json", formatversion: "2", maxlag: "5",
   });
@@ -112,13 +121,26 @@ async function searchQuery(
     let raw: unknown;
     try { raw = await response.json(); } catch (error) {
       if (error instanceof Error && ["AbortError", "TimeoutError"].includes(error.name)) throw error;
-      return { images: [], outcome: "invalid_response", cached: false };
+      return { images: [], outcome: "invalid_response", code: "invalid_json", cached: false };
+    }
+    // The Action API may return an error object with HTTP 200. Never cache it as an empty search.
+    const apiError = (raw as { error?: { code?: unknown } } | null)?.error;
+    if (apiError) {
+      const code = typeof apiError.code === "string" && /^[\w.-]{1,80}$/.test(apiError.code) ? apiError.code : "unknown";
+      if (code === "maxlag") {
+        const header = response.headers.get("retry-after");
+        const wait = !header ? 5000 : /^\d+$/.test(header) ? Number(header) * 1000 : Date.parse(header) - Date.now();
+        return { images: [], outcome: "maxlag", code, cached: false, retryAfterMs: Math.max(5000, wait || 0) };
+      }
+      return { images: [], outcome: code === "ratelimited" ? "rate_limited" : "api_error", code, cached: false };
     }
     const images = parseFiles(raw, query);
-    if (!images) return { images: [], outcome: "invalid_response", cached: false };
+    if (!images) return { images: [], outcome: "invalid_response", code: "missing_pages", cached: false };
     const result: QueryResult = { images, outcome: images.length ? "found" : "not_found", cached: false };
-    if (cache().size >= 200) cache().delete(cache().keys().next().value!);
-    cache().set(key, { expires: Date.now() + CACHE_TTL_MS, result });
+    if (mode !== "compact") {
+      if (cache().size >= 200) cache().delete(cache().keys().next().value!);
+      cache().set(key, { expires: Date.now() + CACHE_TTL_MS, result });
+    }
     return result;
   } catch (error) {
     return { images: [], cached: false, outcome: controller.signal.aborted ||
@@ -135,14 +157,20 @@ export async function searchCommonsImages(
   excludeUrls: string[] = [],
   fetchImpl: typeof fetch = fetch,
   externalSignal?: AbortSignal,
+  fallback?: { category: string; categoryOnly?: boolean },
 ): Promise<{ images: ReferenceImage[]; attempts: CommonsAttempt[] }> {
   const names = [...new Set(queries.map((name) => name.trim().slice(0, 120)).filter(Boolean))].slice(0, 3);
   const seen = new Set(excludeUrls.map((url) => referenceImageKey({ url })));
   const images: ReferenceImage[] = [];
   const attempts: CommonsAttempt[] = [];
-  for (const query of names) {
-    const result = await searchQuery(query, fetchImpl, externalSignal);
-    attempts.push({ query, outcome: result.outcome, cached: result.cached });
+  let retried = false;
+  const request = async (query: string, mode: QueryMode) => {
+    const result = await searchQuery(query, fetchImpl, externalSignal, mode);
+    attempts.push({ query, outcome: result.outcome, cached: result.cached, ...(result.code && { code: result.code }),
+      ...(mode === "category" && { category: true }) });
+    return result;
+  };
+  const addImages = (result: QueryResult) => {
     for (const image of result.images) {
       const key = referenceImageKey(image);
       if (seen.has(key)) continue;
@@ -150,7 +178,29 @@ export async function searchCommonsImages(
       images.push(image);
       if (images.length >= limit) break;
     }
+  };
+  for (const query of fallback?.categoryOnly ? [] : names) {
+    let result = await request(query, "search");
+    // One recovery request per batch, never a burst of aliases on an overloaded service.
+    const wait = result.retryAfterMs ?? 300;
+    if (!retried && wait <= 8000 && !externalSignal?.aborted &&
+      ["invalid_response", "timeout", "network_error", "maxlag"].includes(result.outcome)) {
+      retried = true;
+      await delay(wait, undefined, { signal: externalSignal }).catch(() => {});
+      if (externalSignal?.aborted) break;
+      result = await request(query, "compact");
+    }
+    addImages(result);
     if (images.length >= limit || !["found", "not_found"].includes(result.outcome)) break;
+  }
+  // CirrusSearch can be saturated while exact category membership is available.
+  // Never use a category to bypass rate limiting, database lag or cancellation.
+  const busy = attempts.at(-1)?.code === "cirrussearch-too-busy-error";
+  const empty = attempts.length > 0 && attempts.every(attempt => attempt.outcome === "not_found");
+  const category = (fallback?.category || names[0])?.trim().slice(0, 120);
+  if (category && !externalSignal?.aborted && images.length < limit &&
+      (busy || fallback?.categoryOnly || (fallback && empty))) {
+    addImages(await request(category, "category"));
   }
   return { images, attempts };
 }

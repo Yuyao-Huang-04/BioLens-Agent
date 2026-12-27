@@ -7,9 +7,10 @@ import {
   Leaf,
   MessageSquareText,
   RotateCcw,
-  Sparkles,
+  ScanLine,
   X,
 } from "lucide-react";
+import { ThemeSwitch } from "./ThemeSwitch";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   clearFieldGuideStorageError,
@@ -806,31 +807,43 @@ export function BioLensApp() {
     isIdentifying || !resultModelMeta ? activeModelId : resultModelMeta.model;
 
   return (
-    <div className="min-h-screen bg-[#FAF9F6] pb-24 lg:flex lg:h-screen lg:flex-col lg:overflow-hidden lg:pb-0">
+    <div className="studio min-h-screen pb-24 lg:flex lg:h-dvh lg:flex-col lg:overflow-hidden lg:pb-0">
       {/* Minimal Editorial Top Header */}
-      <header className="pt-safe sticky top-0 z-30 shrink-0 border-b border-[#E8E6DF] bg-[#FAF9F6]/92 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#1E4D36] text-white">
-              <Leaf className="h-4 w-4" strokeWidth={1.8} />
+      <header className="pt-safe sticky top-0 z-30 shrink-0 border-b border-line bg-surface/90 backdrop-blur-md">
+        <div className="studio-bar mx-auto flex h-16 max-w-7xl items-center gap-2 px-4 sm:gap-4 sm:px-6 lg:h-[72px]">
+          <div className="flex shrink-0 items-center gap-2 lg:mr-8">
+            <div className="brand-lens">
+              <Leaf size={22} strokeWidth={2} />
             </div>
-            <div className="flex items-baseline gap-2">
-              <span className="font-editorial text-lg font-semibold tracking-tight text-[#1B241E]">
-                BioLens
+            <span className="brand-name">Bio<span className="text-pine">Lens</span></span>
+            {health.mockMode && (
+              <span className="hidden rounded-md bg-mint px-2 py-1 font-mono text-[10px] text-pine sm:inline">
+                MOCK
               </span>
-              <span className="hidden text-xs text-[#8C968E] sm:inline">
-                自然博物识别智能体
-              </span>
-              {health.mockMode && (
-                <span className="rounded-full bg-[#EFF4F0] px-2 py-0.5 font-mono text-[10px] font-medium text-[#1E4D36]">
-                  MOCK
-                </span>
-              )}
-            </div>
+            )}
           </div>
 
-          {/* Desktop Switcher */}
-          <div className="hidden items-center gap-2.5 lg:flex">
+          <nav className="studio-tabs hidden lg:flex" aria-label="主导航">
+            <button
+              type="button"
+              onClick={() => setDesktopTab("identify")}
+              aria-current={desktopTab === "identify" ? "page" : undefined}
+            >
+              <ScanLine size={18} />
+              生物识别
+            </button>
+            <button
+              type="button"
+              onClick={() => setDesktopTab("guide")}
+              aria-current={desktopTab === "guide" ? "page" : undefined}
+            >
+              <BookOpen size={18} />
+              自然图鉴
+              <span className="tab-count">{entries.length}</span>
+            </button>
+          </nav>
+
+          <div className="ml-auto hidden lg:flex">
             <ModelSelector
               models={health.models}
               selectedModelId={activeModelId}
@@ -840,36 +853,8 @@ export function BioLensApp() {
               onSelectModel={handleSelectModel}
               onSelectThinkingLevel={handleSelectThinkingLevel}
             />
-            <nav className="flex items-center gap-1 rounded-full border border-[#E8E6DF] bg-white p-1">
-              <button
-                type="button"
-                onClick={() => setDesktopTab("identify")}
-                className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-full px-4 text-xs font-medium transition ${
-                  desktopTab === "identify"
-                    ? "bg-[#1E4D36] text-white"
-                    : "text-[#5B675E] hover:text-[#1B241E]"
-                }`}
-              >
-                <Sparkles className="h-3.5 w-3.5" strokeWidth={1.7} />
-                <span>生物识别</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setDesktopTab("guide")}
-                className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-full px-4 text-xs font-medium transition ${
-                  desktopTab === "guide"
-                    ? "bg-[#1E4D36] text-white"
-                    : "text-[#5B675E] hover:text-[#1B241E]"
-                }`}
-              >
-                <BookOpen className="h-3.5 w-3.5" strokeWidth={1.7} />
-                <span>自然图鉴 ({entries.length})</span>
-              </button>
-            </nav>
           </div>
-
-          {/* Mobile model switcher & subtle status */}
-          <div className="flex items-center gap-2 lg:hidden">
+          <div className="ml-auto min-w-0 lg:hidden">
             <ModelSelector
               compact
               models={health.models}
@@ -880,10 +865,8 @@ export function BioLensApp() {
               onSelectModel={handleSelectModel}
               onSelectThinkingLevel={handleSelectThinkingLevel}
             />
-            <span className="hidden text-[11px] font-medium text-[#8C968E] sm:inline">
-              图鉴 {entries.length}
-            </span>
           </div>
+          <ThemeSwitch />
         </div>
       </header>
 
@@ -898,7 +881,7 @@ export function BioLensApp() {
         >
           <div className="mx-auto w-full max-w-6xl px-6 py-6">
             {storageWarning && (
-              <div className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-[#F0DEC0] bg-[#FFFAEB] px-4 py-2.5 text-xs text-[#5C3A10]">
+              <div className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-caution-line bg-caution-soft px-4 py-2.5 text-xs text-caution-ink">
                 <span>{storageWarning}</span>
                 <button
                   type="button"
@@ -906,7 +889,7 @@ export function BioLensApp() {
                     clearFieldGuideStorageError();
                     setStorageWarning(null);
                   }}
-                  className="shrink-0 font-medium text-[#9A5B13] hover:underline"
+                  className="shrink-0 font-medium text-caution hover:underline"
                 >
                   知道了
                 </button>
@@ -935,18 +918,18 @@ export function BioLensApp() {
         <div
           className={
             desktopTab === "identify"
-              ? "mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col px-6 py-4"
+              ? "studio-workspace mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col px-6 py-5"
               : "hidden"
           }
         >
           {!health.mockMode && !health.apiKeyConfigured && (
-            <div className="mb-3 shrink-0 rounded-2xl border border-[#F0DEC0] bg-[#FFFAEB] px-4 py-2.5 text-xs text-[#5C3A10]">
+            <div className="mb-3 shrink-0 rounded-2xl border border-caution-line bg-caution-soft px-4 py-2.5 text-xs text-caution-ink">
               服务端未检测到{" "}
-              <code className="rounded bg-[#9A5B13]/10 px-1 py-0.5 font-mono">
+              <code className="rounded bg-caution/10 px-1 py-0.5 font-mono">
                 GEMINI_API_KEY
               </code>
               ，请配置环境变量或设置{" "}
-              <code className="rounded bg-[#9A5B13]/10 px-1 py-0.5 font-mono">
+              <code className="rounded bg-caution/10 px-1 py-0.5 font-mono">
                 MOCK_MODE=true
               </code>
               。
@@ -954,7 +937,7 @@ export function BioLensApp() {
           )}
 
           {storageWarning && (
-            <div className="mb-3 flex shrink-0 items-center justify-between gap-3 rounded-2xl border border-[#F0DEC0] bg-[#FFFAEB] px-4 py-2.5 text-xs text-[#5C3A10]">
+            <div className="mb-3 flex shrink-0 items-center justify-between gap-3 rounded-2xl border border-caution-line bg-caution-soft px-4 py-2.5 text-xs text-caution-ink">
               <span>{storageWarning}</span>
               <button
                 type="button"
@@ -962,7 +945,7 @@ export function BioLensApp() {
                   clearFieldGuideStorageError();
                   setStorageWarning(null);
                 }}
-                className="shrink-0 font-medium text-[#9A5B13] hover:underline"
+                className="shrink-0 font-medium text-caution hover:underline"
               >
                 知道了
               </button>
@@ -971,7 +954,7 @@ export function BioLensApp() {
 
           <div className="grid min-h-0 flex-1 grid-cols-12 gap-5">
             {/* Left Column: Capture + Guide / Thinking Process within single viewport */}
-            <div className="col-span-5 flex h-full min-h-0 flex-col gap-3 overflow-hidden">
+            <div className="studio-left subtle-scroll col-span-5 flex h-full min-h-0 flex-col gap-4 overflow-y-auto">
               <PhotoCapturePanel
                 key={sessionKey}
                 compact
@@ -1005,7 +988,7 @@ export function BioLensApp() {
             </div>
 
             {/* Right Column: Fixed-height Scrollable Result + Continuous Chat Dialog */}
-            <div className="col-span-7 h-full min-h-0">
+            <div className="col-span-7 h-full min-h-0 min-w-0">
               <DesktopResultDialog
                 key={sessionKey}
                 result={result}
@@ -1047,13 +1030,13 @@ export function BioLensApp() {
       {/* Mobile Focused Flow (< lg) */}
       <main className="mx-auto max-w-2xl px-4 pt-5 lg:hidden">
         {!health.mockMode && !health.apiKeyConfigured && (
-          <div className="mb-5 rounded-2xl border border-[#F0DEC0] bg-[#FFFAEB] px-4 py-3 text-xs text-[#5C3A10]">
+          <div className="mb-5 rounded-2xl border border-caution-line bg-caution-soft px-4 py-3 text-xs text-caution-ink">
             服务端未检测到{" "}
-            <code className="rounded bg-[#9A5B13]/10 px-1 py-0.5 font-mono">
+            <code className="rounded bg-caution/10 px-1 py-0.5 font-mono">
               GEMINI_API_KEY
             </code>
             ，请配置环境变量或设置{" "}
-            <code className="rounded bg-[#9A5B13]/10 px-1 py-0.5 font-mono">
+            <code className="rounded bg-caution/10 px-1 py-0.5 font-mono">
               MOCK_MODE=true
             </code>
             。
@@ -1061,7 +1044,7 @@ export function BioLensApp() {
         )}
 
         {storageWarning && (
-          <div className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-[#F0DEC0] bg-[#FFFAEB] px-4 py-3 text-xs text-[#5C3A10]">
+          <div className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-caution-line bg-caution-soft px-4 py-3 text-xs text-caution-ink">
             <span>{storageWarning}</span>
             <button
               type="button"
@@ -1069,7 +1052,7 @@ export function BioLensApp() {
                 clearFieldGuideStorageError();
                 setStorageWarning(null);
               }}
-              className="shrink-0 font-medium text-[#9A5B13] hover:underline"
+              className="shrink-0 font-medium text-caution hover:underline"
             >
               知道了
             </button>
@@ -1086,7 +1069,7 @@ export function BioLensApp() {
                       <button
                         type="button"
                         onClick={handleCancelIdentify}
-                        className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[#E8E6DF] bg-white px-3.5 text-xs font-medium text-[#5B675E] transition hover:border-[#B42318]/40 hover:bg-[#FEF3F2] hover:text-[#B42318]"
+                        className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 text-xs font-medium text-secondary transition hover:border-danger/40 hover:bg-danger-soft hover:text-danger"
                       >
                         <X className="h-3.5 w-3.5" strokeWidth={1.8} />
                         <span>取消识别</span>
@@ -1095,7 +1078,7 @@ export function BioLensApp() {
                       <button
                         type="button"
                         onClick={handleReturnFromEntry}
-                        className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[#E8E6DF] bg-white px-3.5 text-xs font-medium text-[#1B241E]"
+                        className="control control-secondary control-small"
                       >
                         <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.7} />
                         <span>返回</span>
@@ -1104,7 +1087,7 @@ export function BioLensApp() {
                       <button
                         type="button"
                         onClick={handleResetAll}
-                        className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[#E8E6DF] bg-white px-3.5 text-xs font-medium text-[#1B241E]"
+                        className="control control-secondary control-small"
                       >
                         <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.7} />
                         <span>新建识别</span>
@@ -1113,7 +1096,7 @@ export function BioLensApp() {
                       <button
                         type="button"
                         onClick={() => setMobileEditingCapture(true)}
-                        className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[#E8E6DF] bg-white px-3.5 text-xs font-medium text-[#1B241E]"
+                        className="control control-secondary control-small"
                       >
                         <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.7} />
                         <span>调整照片 / 重拍</span>
@@ -1122,7 +1105,7 @@ export function BioLensApp() {
 
                     {activePreviewUrl && (
                       <div className="flex items-center gap-2">
-                        <div className="h-8 w-8 overflow-hidden rounded-full border border-[#E8E6DF] bg-white">
+                        <div className="h-8 w-8 overflow-hidden rounded-full border border-line bg-surface">
                           <SafeImage
                             src={activePreviewUrl}
                             alt="当前样本"
@@ -1133,7 +1116,7 @@ export function BioLensApp() {
                           <button
                             type="button"
                             onClick={handleResetAll}
-                            className="text-xs font-medium text-[#5B675E] hover:text-[#1B241E]"
+                            className="text-xs font-medium text-secondary hover:text-ink"
                           >
                             新样本
                           </button>
@@ -1163,7 +1146,7 @@ export function BioLensApp() {
                     <button
                       type="button"
                       onClick={() => setMobileEditingCapture(false)}
-                      className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full bg-[#EFF4F0] px-3.5 text-xs font-medium text-[#1E4D36]"
+                      className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full bg-mint px-3.5 text-xs font-medium text-pine"
                     >
                       <span>返回当前辨识报告</span>
                     </button>
@@ -1242,17 +1225,13 @@ export function BioLensApp() {
       {/* Mobile Frosted Bottom Navigation */}
       <nav
         aria-label="移动端主导航"
-        className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-[#E8E6DF] bg-white/92 px-3 pt-1.5 backdrop-blur-xl lg:hidden"
+        className="mobile-navigation pb-safe fixed inset-x-0 bottom-0 z-40 px-3 pt-2 lg:hidden"
       >
-        <div className="mx-auto grid max-w-md grid-cols-3 gap-1">
+        <div className="studio-tabs mx-auto grid max-w-md grid-cols-3">
           <button
             type="button"
             onClick={() => setMobileTab("identify")}
-            className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-2xl text-[11px] font-medium transition ${
-              mobileTab === "identify"
-                ? "bg-[#EFF4F0] text-[#1E4D36]"
-                : "text-[#8C968E]"
-            }`}
+            aria-current={mobileTab === "identify" ? "page" : undefined}
           >
             <Camera className="h-5 w-5" strokeWidth={1.7} />
             <span>识别</span>
@@ -1261,30 +1240,23 @@ export function BioLensApp() {
           <button
             type="button"
             onClick={() => setMobileTab("chat")}
-            className={`relative flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-2xl text-[11px] font-medium transition ${
-              mobileTab === "chat"
-                ? "bg-[#EFF4F0] text-[#1E4D36]"
-                : "text-[#8C968E]"
-            }`}
+            aria-current={mobileTab === "chat" ? "page" : undefined}
           >
             <MessageSquareText className="h-5 w-5" strokeWidth={1.7} />
             <span>追问</span>
             {chatMessages.length > 0 && (
-              <span className="absolute top-2 right-8 h-1.5 w-1.5 rounded-full bg-[#1E4D36]" />
+              <span className="absolute top-2 right-3 h-1.5 w-1.5 rounded-full bg-pine" />
             )}
           </button>
 
           <button
             type="button"
             onClick={() => setMobileTab("guide")}
-            className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-2xl text-[11px] font-medium transition ${
-              mobileTab === "guide"
-                ? "bg-[#EFF4F0] text-[#1E4D36]"
-                : "text-[#8C968E]"
-            }`}
+            aria-current={mobileTab === "guide" ? "page" : undefined}
           >
             <BookOpen className="h-5 w-5" strokeWidth={1.7} />
-            <span>图鉴 ({entries.length})</span>
+            <span>图鉴</span>
+            <span className="tab-count">{entries.length}</span>
           </button>
         </div>
       </nav>

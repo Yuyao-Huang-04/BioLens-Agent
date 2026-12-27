@@ -11,7 +11,6 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#FAF9F6",
 };
 
 export default function RootLayout({
@@ -20,8 +19,17 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="zh-CN" className="h-full antialiased">
-      <body className="min-h-full bg-[#FAF9F6] text-[#1B241E] selection:bg-[#1E4D36]/15 selection:text-[#1E4D36]">
+    <html lang="zh-CN" className="h-full antialiased" suppressHydrationWarning>
+      <head>
+        {/* Restore an explicit preference before the first paint. */}
+        <script dangerouslySetInnerHTML={{ __html: `
+          try {
+            const theme = localStorage.getItem("biolens.theme");
+            if (theme === "dark" || theme === "light") document.documentElement.dataset.theme = theme;
+          } catch {}
+        ` }} />
+      </head>
+      <body className="min-h-full selection:bg-pine/20 selection:text-ink">
         {children}
       </body>
     </html>

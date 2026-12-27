@@ -1,10 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import { getReferenceImages } from "@/lib/reference-images";
+import type { FieldGuideEntry } from "@/lib/schema";
 
 type SafeImageProps = {
   src?: string | null;
-  fallbackSrc?: string | null;
+  fallbackSrc?: string | null | (string | null | undefined)[];
+  onUnavailable?: () => void;
+  previewSrc?: string;
   alt: string;
   className?: string;
   fallbackLabel?: string;
@@ -25,30 +29,27 @@ export function isSafeImageFailed(
 export function SafeImage({
   src,
   fallbackSrc,
+  onUnavailable,
+  previewSrc,
   alt,
   className = "",
   fallbackLabel = "暂无参考影像",
 }: SafeImageProps) {
   const [failedSrcs, setFailedSrcs] = useState<string[]>([]);
-  const primary = src?.trim() || null;
-  const secondary = fallbackSrc?.trim() || null;
-  const activeSrc =
-    primary && !failedSrcs.includes(primary)
-      ? primary
-      : secondary && secondary !== primary && !failedSrcs.includes(secondary)
-        ? secondary
-        : null;
+  const sources = [src, ...(Array.isArray(fallbackSrc) ? fallbackSrc : [fallbackSrc])]
+    .map(url => url?.trim()).filter((url): url is string => !!url && !failedSrcs.includes(url));
+  const activeSrc = sources[0];
 
   if (!activeSrc) {
     return (
       <div
-        className={`flex flex-col items-center justify-center bg-[#F4F3EE] text-[#8C968E] select-none ${className}`}
+        className={`flex flex-col items-center justify-center bg-muted text-caption select-none ${className}`}
         role="img"
         aria-label={alt}
       >
         <svg
           viewBox="0 0 48 48"
-          className="h-8 w-8 text-[#1E4D36]/35"
+          className="h-8 w-8 text-pine/35"
           fill="none"
           stroke="currentColor"
           strokeWidth="1.4"
@@ -60,7 +61,7 @@ export function SafeImage({
           />
           <path d="M24 37V13" strokeLinecap="round" />
         </svg>
-        <span className="mt-1.5 px-2 text-center text-[11px] tracking-wide text-[#8C968E]">
+        <span className="mt-1.5 px-2 text-center text-[11px] tracking-wide text-caption">
           {fallbackLabel}
         </span>
       </div>
@@ -73,12 +74,22 @@ export function SafeImage({
       src={activeSrc}
       alt={alt}
       loading="lazy"
-      onError={() =>
-        setFailedSrcs((prev) =>
-          prev.includes(activeSrc) ? prev : [...prev, activeSrc],
-        )
-      }
+      style={previewSrc && previewSrc !== activeSrc && /^data:image\/webp;base64,[\w+/]+=*$/.test(previewSrc)
+        ? { backgroundImage: `url("${previewSrc}")`, backgroundSize: "contain", backgroundRepeat: "no-repeat", backgroundPosition: "center" }
+        : undefined}
+      onError={() => {
+        setFailedSrcs(prev => prev.includes(activeSrc) ? prev : [...prev, activeSrc]);
+        if (sources.every(url => url === activeSrc)) onUnavailable?.();
+      }}
       className={className}
     />
   );
+}
+
+/** Saved specimen images take priority over reviewed reference photos. */
+export function GuideCover({ entry, className }: { entry: FieldGuideEntry; className: string }) {
+  const id = entry.result.identification;
+  const photos = id?.verification ? getReferenceImages(id.verification) : [];
+  return <SafeImage src={entry.thumbnails[0]} alt={id?.common_name ?? "图鉴记录"} className={className}
+    fallbackSrc={[...entry.thumbnails.slice(1), ...photos.flatMap(image => [image.preview_data_url, image.url])]} />;
 }

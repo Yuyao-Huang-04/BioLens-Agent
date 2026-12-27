@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { readFileSync } from "node:fs";
 import { createCommonsImageReviewer, type ReviewCandidate } from "../lib/harness/image-review";
 import { TraceCollector } from "../lib/harness/trace";
 import type { TokenUsage } from "../lib/schema";
@@ -37,7 +38,46 @@ describe("Commons actual visual review", () => {
       const span = collector.getSpans().find(span => span.name === "llm.commons_image_review");
       assert.ok(span?.output && JSON.stringify(span.output).includes("suitable"));
       assert.match(calls[0].systemInstruction!.parts[0].text!, /不能只靠文件名/);
+      assert.match(calls[0].systemInstruction!.parts[0].text!, /只影响排序/);
+      assert.match(calls[0].systemInstruction!.parts[0].text!, /难以排除近似种/);
     });
+  });
+  it("keeps a valid decision when another entry is malformed, without trusting duplicate IDs", async () => {
+    await withModel(async () => {
+      const reviewer = createCommonsImageReviewer({ originalParts: [original], modelId: "gemini-3.1-flash-lite", fetchImpl: async () => imageBytes() });
+      const result = await reviewer(target, [candidate("1"), candidate("2"), candidate("3")], new AbortController().signal, 1);
+      assert.deepEqual(result.decisions.map(item => item.id), ["1"]);
+      assert.deepEqual(result.retryQueries, ["French Bulldog"]);
+    }, () => ({ decisions: [
+      { id: "1", verdict: "suitable", reason: "形态吻合" }, { id: "2", verdict: "suitable" },
+      { id: "3", verdict: "suitable", reason: "形态吻合" }, { id: "3" }, null,
+    ], retry_queries: [null, "French Bulldog", "https://example.com/"] }));
+  });
+  it("tries only the same original file and embeds a bounded preview only for accepted photos", async () => {
+    await withModel(async calls => {
+      const originalUrl = photoUrl("French Bulldog", 1);
+      const thumb = originalUrl.replace("/commons/", "/commons/thumb/") + "/960px-French_Bulldog_1.jpg";
+      const first = candidate("1", thumb), second = candidate("2", thumb);
+      first.image.original_url = originalUrl;
+      second.image.original_url = photoUrl("Other subject", 2);
+      const requests: string[] = [];
+      const reviewer = createCommonsImageReviewer({ originalParts: [original], modelId: "gemini-3.1-flash-lite",
+        fetchImpl: async input => {
+          requests.push(String(input));
+          if (String(input) === thumb) return new Response(null, { status: 404 });
+          return new Response(readFileSync("public/demo/monstera-1.jpg"), { headers: { "Content-Type": "image/jpeg" } });
+        } });
+      const result = await reviewer(target, [first, second, candidate("3")], new AbortController().signal, 1);
+      assert.equal(requests.filter(url => url === originalUrl).length, 1);
+      assert.ok(!requests.includes(second.image.original_url));
+      assert.equal(calls[0].contents[0].parts.filter(part => part.inlineData).length, 3);
+      assert.deepEqual([...result.previews!.keys()], ["1"]);
+      const preview = result.previews!.get("1")!;
+      assert.match(preview, /^data:image\/webp;base64,/);
+      assert.ok(preview.length <= 66_000);
+    }, () => ({ decisions: [
+      { id: "1", verdict: "suitable", reason: "匹配" }, { id: "3", verdict: "uncertain", reason: "证据不足" },
+    ] }));
   });
   it("only accepts IDs whose bytes were loaded and rejects repeated IDs", async () => {
     await withModel(async () => {

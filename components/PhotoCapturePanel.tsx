@@ -1,13 +1,18 @@
 "use client";
 
 import {
+  ArrowRight,
   Camera,
+  CircleCheck,
   ImagePlus,
+  Images,
   Loader2,
   MapPin,
+  NotebookPen,
   Plus,
   RotateCcw,
-  Sparkles,
+  ScanLine,
+  ScanSearch,
   X,
 } from "lucide-react";
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -22,6 +27,7 @@ import {
   type MockScenario,
   type PreviousAnalysis,
 } from "@/lib/schema";
+import { SpecimenLens, SpeciesList } from "./SpecimenLens";
 import { SafeImage } from "./SafeImage";
 
 type PhotoCapturePanelProps = {
@@ -278,42 +284,72 @@ export function PhotoCapturePanel({
     return parts.length > 0 ? parts.join(" · ") : null;
   })();
 
+  const emptyViewfinder = (
+    <div className="viewfinder" data-dragging={isDragging}>
+      {compact ? (
+        <span className="capture-symbol">
+          <Images size={24} strokeWidth={1.7} />
+        </span>
+      ) : <SpecimenLens />}
+      <p className="text-[15px] font-semibold text-ink">
+        {isDragging ? "松开以添加照片" : compact ? "拖入照片或点击下方按钮" : "拍下你遇见的生物"}
+      </p>
+      {compact ? (
+        <p className="text-xs text-caption">支持 JPG、PNG、WebP · 可用 Ctrl + V 粘贴</p>
+      ) : <SpeciesList />}
+      <div className="viewfinder-actions">
+        <button
+          type="button"
+          disabled={isCaptureDisabled || isProcessingFiles}
+          onClick={() => cameraInputRef.current?.click()}
+          className="control control-primary"
+        >
+          <Camera size={18} />
+          拍照识别
+        </button>
+        <button
+          type="button"
+          disabled={isCaptureDisabled || isProcessingFiles}
+          onClick={() => albumInputRef.current?.click()}
+          className="control control-secondary"
+        >
+          <ImagePlus size={18} />
+          从相册选图
+        </button>
+      </div>
+      {!compact && (
+        <p className="hidden text-xs text-caption sm:block">可拖入图片或使用 Ctrl + V 粘贴</p>
+      )}
+    </div>
+  );
+
   return (
     <section
       ref={panelRef}
-      className={`rounded-3xl border border-[#E8E6DF] bg-white ${
-        compact ? "shrink-0 p-5" : "p-5 sm:p-6"
-      }`}
+      data-locked={isLocked}
+      className="capture-panel shrink-0 rounded-3xl border border-line bg-surface p-4 sm:p-5"
     >
-      {/* Studio Header */}
-      <div
-        className={`flex items-baseline justify-between gap-3 ${
-          compact ? "mb-3" : "mb-4"
-        }`}
-      >
-        <div>
-          <h2 className="font-editorial text-lg font-semibold tracking-tight text-[#1B241E]">
-            采集生物影像
-          </h2>
-          <p
-            className={`mt-0.5 text-[#8C968E] ${
-              compact ? "text-xs" : "text-[11px]"
-            }`}
-          >
-            建议拍摄整体轮廓与关键部位特写，最多 {MAX_IMAGES} 张
-          </p>
-        </div>
-        <span className="font-mono text-xs tracking-wider text-[#5B675E]">
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <h2 className="flex items-center gap-2.5 text-[17px] font-semibold text-ink">
+          <span className="section-icon"><ScanLine size={20} /></span>
+          采集生物影像
+        </h2>
+        <span className="flex items-center gap-2 font-mono text-xs text-secondary">
+          <span className="flex gap-1" aria-hidden="true">
+            {Array.from({ length: MAX_IMAGES }, (_, i) => (
+              <span key={i} className={`h-1.5 w-4 rounded-full ${i < photos.length ? "bg-pine" : "bg-edge"}`} />
+            ))}
+          </span>
           {photos.length}/{MAX_IMAGES}
         </span>
       </div>
 
       {/* Mock Mode scenario pill switcher */}
       {mockMode && (
-        <div className={`rounded-2xl bg-[#F4F3EE] p-2 ${compact ? "mb-2" : "mb-4"}`}>
-          <div className="mb-1 flex items-center justify-between px-1 text-[11px] text-[#5B675E]">
+        <div className={`rounded-2xl bg-muted p-2 ${compact ? "mb-2" : "mb-4"}`}>
+          <div className="mb-1 flex items-center justify-between px-1 text-[11px] text-secondary">
             <span>离线演示场景</span>
-            <span className="font-mono text-[10px] text-[#8C968E]">MOCK</span>
+            <span className="font-mono text-[10px] text-caption">MOCK</span>
           </div>
           <div className="grid grid-cols-3 gap-1">
             {(
@@ -332,8 +368,8 @@ export function PhotoCapturePanel({
                   compact ? "min-h-[28px]" : "min-h-[32px]"
                 } ${
                   mockScenario === opt.key
-                    ? "bg-white text-[#1E4D36] shadow-2xs"
-                    : "text-[#5B675E] hover:text-[#1B241E]"
+                    ? "bg-surface text-pine shadow-2xs"
+                    : "text-secondary hover:text-ink"
                 }`}
               >
                 {opt.label}
@@ -371,7 +407,7 @@ export function PhotoCapturePanel({
 
       {compact ? (
         /* Fixed-height desktop capture stage so 0->3 photos & EXIF consent never resize the box */
-        <div className="flex h-[184px] flex-col">
+        <div className="capture-stage flex flex-col">
           <div
             className="min-h-0 flex-1"
             onDragOver={(e) => {
@@ -387,64 +423,17 @@ export function PhotoCapturePanel({
               }
             }}
           >
-            {photos.length === 0 ? (
-              <div
-                className={`relative flex h-full flex-col items-center justify-center rounded-2xl border border-dashed px-4 py-3 text-center transition ${
-                  isDragging
-                    ? "border-[#1E4D36] bg-[#EFF4F0]"
-                    : "border-[#DAD6CC] bg-[#FAF9F6]"
-                }`}
-              >
-                <span className="pointer-events-none absolute top-2.5 left-2.5 h-2.5 w-2.5 border-t border-l border-[#C5C0B4]" />
-                <span className="pointer-events-none absolute top-2.5 right-2.5 h-2.5 w-2.5 border-t border-r border-[#C5C0B4]" />
-                <span className="pointer-events-none absolute bottom-2.5 left-2.5 h-2.5 w-2.5 border-b border-l border-[#C5C0B4]" />
-                <span className="pointer-events-none absolute right-2.5 bottom-2.5 h-2.5 w-2.5 border-r border-b border-[#C5C0B4]" />
-
-                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#EFF4F0] text-[#1E4D36]">
-                  <Camera className="h-4 w-4" strokeWidth={1.7} />
-                </div>
-                <p className="mt-2 text-xs font-medium text-[#1B241E]">
-                  拍下或选取自然样本照片
-                </p>
-                <p className="mt-0.5 text-[11px] text-[#8C968E]">
-                  支持植物、蘑菇真菌、昆虫与野生动物
-                </p>
-
-                <div className="mt-3 flex items-center justify-center gap-2.5">
-                  <button
-                    type="button"
-                    disabled={isCaptureDisabled || isProcessingFiles}
-                    onClick={() => cameraInputRef.current?.click()}
-                    className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-[#1E4D36] px-4 text-xs font-medium text-white transition hover:bg-[#163B29] disabled:opacity-50"
-                  >
-                    <Camera className="h-3.5 w-3.5" strokeWidth={1.7} />
-                    <span>拍照识别</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isCaptureDisabled || isProcessingFiles}
-                    onClick={() => albumInputRef.current?.click()}
-                    className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-[#DDDAD0] bg-white px-4 text-xs font-medium text-[#1B241E] transition hover:bg-[#F4F3EE] disabled:opacity-50"
-                  >
-                    <ImagePlus
-                      className="h-3.5 w-3.5 text-[#1E4D36]"
-                      strokeWidth={1.7}
-                    />
-                    <span>从相册选图</span>
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div className="grid h-full grid-cols-3 gap-2.5">
+            {photos.length === 0 ? emptyViewfinder : (
+              <div className="grid h-full auto-cols-fr grid-flow-col grid-rows-1 gap-2.5">
                 {photos.map((photo, index) => (
                   <div
                     key={photo.id}
-                    className="group relative h-full w-full overflow-hidden rounded-2xl border border-[#E8E6DF] bg-[#F4F3EE]"
+                    className="group relative h-full w-full overflow-hidden rounded-2xl border border-line bg-muted"
                   >
                     <SafeImage
                       src={photo.previewUrl}
                       alt={`样本照片 ${index + 1}`}
-                      className="h-full w-full object-cover"
+                      className="h-full w-full object-contain"
                     />
                     <span className="absolute bottom-1.5 left-1.5 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-medium text-white backdrop-blur-xs">
                       {index + 1}
@@ -460,7 +449,7 @@ export function PhotoCapturePanel({
                           );
                         }}
                         aria-label={`移除照片 ${index + 1}`}
-                        className="absolute top-1.5 right-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-xs transition hover:bg-[#B42318] disabled:opacity-40"
+                        className="absolute top-1.5 right-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-xs transition hover:bg-danger-solid disabled:opacity-40"
                       >
                         <X className="h-3 w-3" strokeWidth={2} />
                       </button>
@@ -473,7 +462,7 @@ export function PhotoCapturePanel({
                     type="button"
                     disabled={isCaptureDisabled || isProcessingFiles}
                     onClick={() => albumInputRef.current?.click()}
-                    className="flex h-full w-full flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-[#DAD6CC] bg-[#FAF9F6] text-[#5B675E] transition hover:border-[#1E4D36] hover:bg-[#EFF4F0]/60 hover:text-[#1E4D36] disabled:opacity-40"
+                    className="add-photo flex h-full w-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-frame bg-canvas text-secondary transition hover:border-pine hover:bg-mint/60 hover:text-pine disabled:opacity-40"
                   >
                     <Plus className="h-4 w-4" strokeWidth={1.6} />
                     <span className="text-[11px] font-medium">添加角度</span>
@@ -486,7 +475,7 @@ export function PhotoCapturePanel({
           {/* Fixed single-line status / EXIF consent strip */}
           <div className="mt-2 flex h-[22px] shrink-0 items-center justify-between gap-2">
             {isProcessingFiles ? (
-              <div className="flex items-center gap-1.5 text-[11px] text-[#1E4D36]">
+              <div className="flex items-center gap-1.5 text-[11px] text-pine">
                 <Loader2 className="h-3 w-3 animate-spin" />
                 <span>正在压缩影像并解析拍摄信息...</span>
               </div>
@@ -500,17 +489,17 @@ export function PhotoCapturePanel({
                     onChange={(e) =>
                       void handleToggleAllowExif(e.target.checked)
                     }
-                    className="h-3.5 w-3.5 shrink-0 rounded border-[#C5C0B4] accent-[#1E4D36]"
+                    className="h-3.5 w-3.5 shrink-0 rounded border-frame accent-pine"
                   />
-                  <span className="truncate text-[11px] font-medium text-[#1B241E]">
+                  <span className="truncate text-[11px] font-medium text-ink">
                     {exifConsentLabel}
                   </span>
                 </span>
                 <span
                   className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] ${
                     allowExif
-                      ? "bg-[#EFF4F0] font-medium text-[#1E4D36]"
-                      : "bg-[#F4F3EE] text-[#8C968E]"
+                      ? "bg-mint font-medium text-pine"
+                      : "bg-muted text-caption"
                   }`}
                 >
                   {isReadingExif
@@ -521,8 +510,8 @@ export function PhotoCapturePanel({
                 </span>
               </label>
             ) : (
-              <p className="truncate text-[11px] text-[#8C968E]">
-                支持植物、蘑菇、昆虫与野生动物 · 可直接拖入或 Ctrl+V 粘贴截图
+              <p className="truncate text-[11px] text-caption">
+                {isLocked ? "本次识别的样本照片" : `建议拍摄整体和关键部位特写，最多可添加 ${MAX_IMAGES} 张照片`}
               </p>
             )}
           </div>
@@ -544,65 +533,13 @@ export function PhotoCapturePanel({
               }
             }}
           >
-            {photos.length === 0 ? (
-              <div
-                className={`relative rounded-2xl border border-dashed px-4 py-7 text-center transition sm:py-8 ${
-                  isDragging
-                    ? "border-[#1E4D36] bg-[#EFF4F0]"
-                    : "border-[#DAD6CC] bg-[#FAF9F6]"
-                }`}
-              >
-                {/* Subtle viewfinder corner ticks */}
-                <span className="pointer-events-none absolute top-3 left-3 h-3 w-3 border-t border-l border-[#C5C0B4]" />
-                <span className="pointer-events-none absolute top-3 right-3 h-3 w-3 border-t border-r border-[#C5C0B4]" />
-                <span className="pointer-events-none absolute bottom-3 left-3 h-3 w-3 border-b border-l border-[#C5C0B4]" />
-                <span className="pointer-events-none absolute right-3 bottom-3 h-3 w-3 border-r border-b border-[#C5C0B4]" />
-
-                <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-[#EFF4F0] text-[#1E4D36]">
-                  <Camera className="h-5 w-5" strokeWidth={1.6} />
-                </div>
-                <p className="mt-3 text-sm font-medium text-[#1B241E]">
-                  拍下或选取自然样本照片
-                </p>
-                <p className="mt-1 text-xs text-[#8C968E]">
-                  支持植物、蘑菇真菌、昆虫与野生动物
-                </p>
-
-                <div className="mt-5 flex flex-col gap-2.5 sm:flex-row sm:justify-center">
-                  <button
-                    type="button"
-                    disabled={isCaptureDisabled || isProcessingFiles}
-                    onClick={() => cameraInputRef.current?.click()}
-                    className="inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-full bg-[#1E4D36] px-5 text-sm font-medium text-white transition hover:bg-[#163B29] disabled:opacity-50 sm:flex-initial"
-                  >
-                    <Camera className="h-4 w-4" strokeWidth={1.7} />
-                    <span>拍照识别</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isCaptureDisabled || isProcessingFiles}
-                    onClick={() => albumInputRef.current?.click()}
-                    className="inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-full border border-[#DDDAD0] bg-white px-5 text-sm font-medium text-[#1B241E] transition hover:bg-[#F4F3EE] disabled:opacity-50 sm:flex-initial"
-                  >
-                    <ImagePlus
-                      className="h-4 w-4 text-[#1E4D36]"
-                      strokeWidth={1.7}
-                    />
-                    <span>从相册选图</span>
-                  </button>
-                </div>
-
-                <p className="mt-3.5 hidden text-[11px] text-[#8C968E] sm:block">
-                  可将图片直接拖入取景框，或按 Ctrl+V 粘贴剪贴板截图
-                </p>
-              </div>
-            ) : (
+            {photos.length === 0 ? emptyViewfinder : (
               <div className="space-y-3">
                 <div className="grid grid-cols-3 gap-2.5">
                   {photos.map((photo, index) => (
                     <div
                       key={photo.id}
-                      className="group relative aspect-square overflow-hidden rounded-2xl border border-[#E8E6DF] bg-[#F4F3EE]"
+                      className="group relative aspect-square overflow-hidden rounded-2xl border border-line bg-muted"
                     >
                       <SafeImage
                         src={photo.previewUrl}
@@ -623,7 +560,7 @@ export function PhotoCapturePanel({
                             );
                           }}
                           aria-label={`移除照片 ${index + 1}`}
-                          className="absolute top-1.5 right-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-xs transition hover:bg-[#B42318] disabled:opacity-40"
+                          className="absolute top-1.5 right-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-xs transition hover:bg-danger-solid disabled:opacity-40"
                         >
                           <X className="h-3.5 w-3.5" strokeWidth={2} />
                         </button>
@@ -636,7 +573,7 @@ export function PhotoCapturePanel({
                       type="button"
                       disabled={isCaptureDisabled || isProcessingFiles}
                       onClick={() => albumInputRef.current?.click()}
-                      className="flex aspect-square flex-col items-center justify-center gap-1.5 rounded-2xl border border-dashed border-[#DAD6CC] bg-[#FAF9F6] text-[#5B675E] transition hover:border-[#1E4D36] hover:bg-[#EFF4F0]/60 hover:text-[#1E4D36] disabled:opacity-40"
+                      className="add-photo flex aspect-square flex-col items-center justify-center gap-1.5 rounded-2xl border border-dashed border-frame bg-canvas text-secondary transition hover:border-pine hover:bg-mint/60 hover:text-pine disabled:opacity-40"
                     >
                       <Plus className="h-5 w-5" strokeWidth={1.6} />
                       <span className="text-[11px] font-medium">添加角度</span>
@@ -650,9 +587,9 @@ export function PhotoCapturePanel({
                       type="button"
                       disabled={isCaptureDisabled || isProcessingFiles}
                       onClick={() => cameraInputRef.current?.click()}
-                      className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-full border border-[#E8E6DF] bg-[#FAF9F6] text-xs font-medium text-[#1B241E]"
+                      className="control control-secondary min-h-11 flex-1 text-sm"
                     >
-                      <Camera className="h-3.5 w-3.5 text-[#1E4D36]" />
+                      <Camera className="h-3.5 w-3.5 text-pine" />
                       <span>继续拍照</span>
                     </button>
                   </div>
@@ -661,7 +598,7 @@ export function PhotoCapturePanel({
             )}
 
             {isProcessingFiles && (
-              <div className="mt-2.5 flex items-center justify-center gap-2 text-xs text-[#1E4D36]">
+              <div className="mt-2.5 flex items-center justify-center gap-2 text-xs text-pine">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 <span>正在压缩影像并解析拍摄信息...</span>
               </div>
@@ -670,31 +607,31 @@ export function PhotoCapturePanel({
 
           {/* EXIF Privacy Consent Checkbox (only shown when photo metadata detected) */}
           {hasDetectedExif && (
-            <div className="mt-3 rounded-2xl border border-[#E8E6DF] bg-[#FAF9F6] px-3.5 py-3">
+            <div className="mt-3 rounded-2xl border border-line bg-canvas px-3.5 py-3">
               <label className="flex cursor-pointer items-start gap-2.5 select-none">
                 <input
                   type="checkbox"
                   checked={allowExif}
                   disabled={isCaptureDisabled || isReadingExif || isProcessingFiles}
                   onChange={(e) => void handleToggleAllowExif(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 shrink-0 rounded border-[#C5C0B4] accent-[#1E4D36]"
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded border-frame accent-pine"
                 />
                 <span className="min-w-0 flex-1">
-                  <span className="block text-xs font-medium text-[#1B241E]">
+                  <span className="block text-xs font-medium text-ink">
                     {exifConsentLabel}
                   </span>
                   {!allowExif ? (
-                    <span className="mt-0.5 block text-[11px] text-[#8C968E]">
+                    <span className="mt-0.5 block text-[11px] text-caption">
                       默认不读取、不上传照片中的时间与 GPS 隐私信息
                     </span>
                   ) : isReadingExif ? (
-                    <span className="mt-1 inline-flex items-center gap-1.5 text-[11px] text-[#1E4D36]">
+                    <span className="mt-1 inline-flex items-center gap-1.5 text-[11px] text-pine">
                       <Loader2 className="h-3 w-3 animate-spin" />
                       <span>正在读取拍摄元数据...</span>
                     </span>
                   ) : (
                     exifSummary && (
-                      <span className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-[#EFF4F0] px-2.5 py-0.5 text-[11px] font-medium text-[#1E4D36]">
+                      <span className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-mint px-2.5 py-0.5 text-[11px] font-medium text-pine">
                         <MapPin className="h-3 w-3 shrink-0" strokeWidth={1.8} />
                         <span>已授权读取：{exifSummary}</span>
                       </span>
@@ -707,50 +644,50 @@ export function PhotoCapturePanel({
         </>
       )}
 
-      {/* Always-open Optional Location & Observation Note */}
       <div
-        className={`border-t border-[#EFECE6] ${
+        hidden={isLocked && !locationName && !userNote}
+        className={`border-t border-rule ${
           compact ? "mt-3 pt-3" : "mt-4 pt-3.5"
         }`}
       >
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-medium text-[#5B675E]">
-            补充观测地点或细节线索（可选）
-          </span>
+        <div className="flex items-center gap-2 text-sm font-semibold text-ink">
+          观察记录
+          {!isLocked && <span className="text-xs font-normal text-caption">可选</span>}
         </div>
 
         <div className={compact ? "mt-2 space-y-2" : "mt-2.5 space-y-2.5"}>
-          <input
-            type="text"
-            maxLength={200}
-            value={locationName}
-            disabled={isCaptureDisabled}
-            onChange={(e) => onLocationNameChange(e.target.value)}
-            placeholder="观测地点，如：杭州植物园 / 阳台盆栽"
-            className={`w-full rounded-xl border border-[#E2DFD7] bg-[#FAF9F6] text-sm text-[#1B241E] placeholder:text-[#8C968E] focus:border-[#1E4D36] focus:bg-white focus:outline-none ${
-              compact ? "h-[38px] px-3" : "min-h-[42px] px-3.5"
-            }`}
-          />
-
-          <textarea
-            rows={2}
-            maxLength={1000}
-            disabled={isCaptureDisabled}
-            value={userNote}
-            onChange={(e) => onUserNoteChange(e.target.value)}
-            placeholder="补充观察线索：尺寸大小、气味、生长基质或特殊斑纹..."
-            className={`w-full resize-none rounded-xl border border-[#E2DFD7] bg-[#FAF9F6] text-[#1B241E] placeholder:text-[#8C968E] focus:border-[#1E4D36] focus:bg-white focus:outline-none ${
-              compact
-                ? "min-h-[60px] px-3 py-2 text-xs leading-relaxed"
-                : "px-3.5 py-2.5 text-sm"
-            }`}
-          />
+          <label className="observation-field" hidden={isLocked && !locationName}>
+            <MapPin size={16} />
+            <input
+              aria-label="观测地点"
+              type="text"
+              maxLength={200}
+              value={locationName}
+              disabled={isCaptureDisabled}
+              onChange={(e) => onLocationNameChange(e.target.value)}
+              placeholder="观测地点，如杭州植物园"
+              className="h-10"
+            />
+          </label>
+          <label className="observation-field" hidden={isLocked && !userNote}>
+            <NotebookPen size={16} />
+            <textarea
+              aria-label="观察线索"
+              rows={2}
+              maxLength={1000}
+              disabled={isCaptureDisabled}
+              value={userNote}
+              onChange={(e) => onUserNoteChange(e.target.value)}
+              placeholder="描述大小、斑纹、生长环境等细节…"
+              className="resize-none py-2.5"
+            />
+          </label>
         </div>
       </div>
 
       {localWarning && !isLocked && (
         <div
-          className={`rounded-xl border border-[#E8D5B5] bg-[#FFFAEB] text-xs leading-relaxed text-[#5C3A10] ${
+          className={`rounded-xl border border-caution-line bg-caution-soft text-xs leading-relaxed text-caution-ink ${
             compact ? "mt-2.5 px-3 py-2 text-[11px]" : "mt-3 px-3.5 py-2.5"
           }`}
         >
@@ -772,21 +709,24 @@ export function PhotoCapturePanel({
             setLocalWarning(null);
             onSubmit();
           }}
-          className={`flex flex-1 items-center justify-center gap-2 rounded-full bg-[#1E4D36] px-5 text-sm font-medium text-white transition hover:bg-[#163B29] disabled:cursor-not-allowed disabled:bg-[#1E4D36]/35 ${
-            compact ? "h-[44px]" : "min-h-[50px]"
-          }`}
+          aria-busy={isIdentifying}
+          className="control control-primary identify-button min-w-0 flex-1"
         >
           {isIdentifying ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" />
-              <span>深度辨识中...</span>
+              <span>深度辨识中…</span>
+            </>
+          ) : isLocked ? (
+            <>
+              <CircleCheck size={19} />
+              <span>辨识已完成</span>
             </>
           ) : (
             <>
-              <Sparkles className="h-4 w-4" strokeWidth={1.7} />
-              <span>
-                {isLocked ? "辨识已完成" : previousAnalysis ? "提交补拍并复核" : "开始智能识别"}
-              </span>
+              <ScanSearch className="h-5 w-5" strokeWidth={1.7} />
+              <span>{previousAnalysis ? "提交补拍并复核" : "开始智能识别"}</span>
+              <ArrowRight size={18} className="identify-arrow" />
             </>
           )}
         </button>
@@ -801,11 +741,10 @@ export function PhotoCapturePanel({
               onResetAll();
             }}
             title="清空当前样本"
-            className={`flex items-center justify-center rounded-full border border-[#E8E6DF] bg-white text-[#5B675E] transition hover:bg-[#F4F3EE] hover:text-[#1B241E] disabled:opacity-40 ${
-              compact ? "h-[44px] w-[44px]" : "min-h-[50px] min-w-[50px]"
-            }`}
+            aria-label="清空当前样本"
+            className="control control-secondary reset-sample"
           >
-            <RotateCcw className="h-4 w-4" strokeWidth={1.7} />
+            <RotateCcw size={18} strokeWidth={1.8} />
           </button>
         )}
       </div>

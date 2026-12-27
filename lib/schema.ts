@@ -164,6 +164,7 @@ export type Taxonomy = z.infer<typeof TaxonomySchema>;
 
 export const ReferenceImageSchema = z.object({
   url: z.string(),
+  preview_data_url: z.string().max(66_000).regex(/^data:image\/webp;base64,[a-zA-Z0-9+/]+=*$/).optional().catch(undefined),
   original_url: z.string().optional(),
   title: z.string(),
   source: z.enum(["wikipedia", "wikimedia_commons", "inaturalist"]),
@@ -222,6 +223,7 @@ export const VerificationSchema = z.object({
   reference_source: z.enum(["inaturalist", "wikipedia", "wikimedia_commons"]).optional(),
   reference_title: z.string().optional(),
   reference_images: z.array(ReferenceImageSchema).max(3).optional(),
+  reference_issue: z.enum(["search_failed", "not_found", "load_failed", "review_failed", "no_match", "timeout"]).optional().catch(undefined),
   wikipedia_url: z.string().optional(),
   conservation_status: z.string().optional(),
   plant_conservation: PlantConservationSchema.optional(),

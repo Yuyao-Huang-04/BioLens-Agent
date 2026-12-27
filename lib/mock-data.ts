@@ -417,7 +417,7 @@ export function resolveMockIdentifyResponse(
       page_url: "https://commons.wikimedia.org/",
     }));
     const images = id.scientific_name === "Monstera deliciosa"
-      ? [...structuredClone(DEMO_MONSTERA_PHOTOS), simulatedImages[2]] : simulatedImages;
+      ? structuredClone(DEMO_MONSTERA_PHOTOS) : simulatedImages;
     id.verification.reference_images = images;
     id.verification.reference_image_url = images[0].url;
     id.verification.reference_source = images[0].source;

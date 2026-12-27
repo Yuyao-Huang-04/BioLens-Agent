@@ -16,8 +16,8 @@ export function TaxonomyDetails({ taxonomy }: { taxonomy: Taxonomy }) {
     <dl className="space-y-1.5 text-xs leading-relaxed">
       {details.map(({ rank, label, value }) => (
         <div key={rank} className="flex items-baseline gap-3">
-          <dt className={`${hasHybrid ? "w-10" : "w-4"} shrink-0 whitespace-nowrap font-medium text-[#8C968E]`}>{label}</dt>
-          <dd className={`min-w-0 break-words ${value ? "text-[#2D3830]" : "text-[#8C968E]"}`}>{value || "未提供"}</dd>
+          <dt className={`${hasHybrid ? "w-10" : "w-4"} shrink-0 whitespace-nowrap font-medium text-caption`}>{label}</dt>
+          <dd className={`min-w-0 break-words ${value ? "text-body" : "text-caption"}`}>{value || "未提供"}</dd>
         </div>
       ))}
     </dl>
@@ -42,7 +42,7 @@ export function TaxonomyDisclosure({ taxonomy, taxonId }: {
 
   return (
     <div>
-      <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-[#8C968E]">
+      <div className="flex items-start gap-1.5 text-[11px] font-medium text-caption">
         <button
           type="button"
           aria-expanded={open}
@@ -50,22 +50,22 @@ export function TaxonomyDisclosure({ taxonomy, taxonId }: {
           aria-label={open ? "收起完整分类" : "展开完整分类"}
           title={hasHybrid ? "查看完整分类及杂交种" : "查看界、门、纲、目、科、属、种"}
           onClick={() => setOpen(value => !value)}
-          className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full transition hover:bg-[#EFF4F0] hover:text-[#1E4D36] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E4D36]"
+          className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full transition hover:bg-mint hover:text-pine focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pine"
         >
           <ChevronDown className={`h-3 w-3 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
         </button>
-        <span className="text-[#5B675E]" title={summaryTitle}>
+        <span className="min-w-0 break-words leading-5 text-secondary" title={summaryTitle}>
           {summaryText}
         </span>
       </div>
 
       {open && (
-        <section id={panelId} aria-label="完整生物分类" className="mt-2 rounded-xl border border-[#E8E6DF] bg-[#FAF9F6] px-3.5 py-3">
+        <section id={panelId} aria-label="完整生物分类" className="mt-2 rounded-xl border border-line bg-canvas px-3.5 py-3">
           <TaxonomyDetails taxonomy={taxonomy} />
-          <div className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-[#E8E6DF] pt-2 text-[10px] text-[#8C968E]">
+          <div className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-line pt-2 text-[10px] text-caption">
             <span>分类来源：{source}</span>
             {taxonomy.source === "inaturalist" && taxonId && (
-              <a href={`https://www.inaturalist.org/taxa/${taxonId}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[#1E4D36] hover:underline">
+              <a href={`https://www.inaturalist.org/taxa/${taxonId}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-pine hover:underline">
                 查看分类档案 <ExternalLink className="h-2.5 w-2.5" aria-hidden="true" />
               </a>
             )}

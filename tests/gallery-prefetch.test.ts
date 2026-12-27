@@ -168,6 +168,7 @@ describe("independent Commons gallery and prose branches", { timeout: 6000 }, ()
       const result = await identify();
       assert.equal(result.status, "identified"); assert.equal(state.main.length, 3); assert.ok(state.reviews.length <= 2);
       assert.deepEqual(result.identification?.verification.reference_images, []);
+      assert.equal(result.identification?.verification.reference_issue, "no_match");
       assert.equal(result.identification?.verification.reference_image_url, undefined);
     }, { review: async req => ({ ...reviewAnswer(req, "uncertain"), retry_queries: ["precise Snow leopard"] }) });
   });
@@ -186,6 +187,7 @@ describe("independent Commons gallery and prose branches", { timeout: 6000 }, ()
       const result = await identify();
       assert.equal(result.status, "identified"); assert.equal(state.main.length, 3); assert.equal(state.queries.length, 1);
       assert.equal(state.reviews.length, 0); assert.deepEqual(result.identification?.verification.reference_images, []);
+      assert.equal(result.identification?.verification.reference_issue, "search_failed");
     }, { commons: async () => json({}, 503) });
   });
 
@@ -207,7 +209,38 @@ describe("review pipeline bounds and identity", { timeout: 1500 }, () => {
   const approve: ImageReviewer = async (_input, batch) => ({ decisions: batch.map(candidate => ({ id: candidate.id, verdict: "suitable", reason: "匹配" })), retryQueries: [] });
   it("does not display raw candidates when no reviewer is available", async () => {
     clearCommonsCache(); const task = new ReferenceGalleryPrefetch({ signals: [], fetchImpl: async () => json(commonsBody(SCI)) });
-    try { assert.deepEqual((await task.take(input()))?.images, []); } finally { task.cancel(); }
+    try {
+      const result = await task.take(input());
+      assert.deepEqual(result?.images, []);
+      assert.equal(result?.issue, "review_failed");
+    } finally { task.cancel(); }
+  });
+  it("reviews category files in two distinct batches, retaining previews only for approved IDs", async () => {
+    clearCommonsCache();
+    const requests: string[] = [], seen: string[] = [];
+    const preview = "data:image/webp;base64,AAAA";
+    const task = new ReferenceGalleryPrefetch({ signals: [], fetchImpl: async url => {
+      const generator = new URL(String(url)).searchParams.get("generator")!;
+      requests.push(generator);
+      return generator === "search" ? json({ error: { code: "cirrussearch-too-busy-error" } })
+        : json(commonsBody(SCI, [1, 2, 3, 4, 5, 6, 7, 8]));
+    }, reviewer: async (_target, batch, _signal, round) => {
+      seen.push(...batch.map(item => item.image.url));
+      return {
+        decisions: batch.map(({ id }) => ({ id, verdict: round === 2 ? "suitable" : "uncertain", reason: "审核结果" })),
+        retryQueries: ["Snow leopard"],
+        previews: new Map(batch.map(({ id }) => [id, preview])),
+      };
+    } });
+    try {
+      const result = await task.take(input());
+      assert.deepEqual(requests, ["search", "categorymembers"]);
+      assert.equal(seen.length, 8);
+      assert.equal(new Set(seen).size, 8);
+      assert.deepEqual(result?.images.map(image => image.url), [photoUrl(SCI, 7), photoUrl(SCI, 8)]);
+      assert.ok(result?.images.every(image => image.preview_data_url === preview));
+      assert.equal(result?.issue, undefined);
+    } finally { task.cancel(); }
   });
   it("reuses validated name aliases but never a genuinely changed verified taxon", async () => {
     clearCommonsCache(); let requests = 0;
@@ -228,7 +261,10 @@ describe("review pipeline bounds and identity", { timeout: 1500 }, () => {
       try {
         const pending = task.take(input()); if (cancel) parent.abort();
         const result = await pending; assert.equal(fetchSignal?.aborted, true);
-        if (cancel) assert.equal(result, undefined); else assert.deepEqual(result?.images, []);
+        if (cancel) assert.equal(result, undefined); else {
+          assert.deepEqual(result?.images, []);
+          assert.equal(result?.issue, "timeout");
+        }
       } finally { task.cancel(); }
     }
   });

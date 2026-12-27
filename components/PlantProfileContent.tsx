@@ -32,7 +32,7 @@ export function PlantProfileTags({ profile }: { profile: PlantProfile }) {
 
 export function PlantAppearance({ profile }: { profile: PlantProfile }) {
   return (
-    <p className="font-editorial mt-5 text-[15px] leading-[1.9] text-[#53604D] sm:text-base">
+    <p className="font-editorial mt-5 text-[15px] leading-[1.9] text-secondary sm:text-base">
       {profile.appearance}
     </p>
   );
@@ -74,12 +74,12 @@ export function ProfileBody({
     >
       {profile.sections.map((section, index) => (
         <section key={index} aria-label={section.title}>
-          <h3 className="font-editorial mb-2.5 text-[17px] font-semibold tracking-tight text-[#1B241E]">
+          <h3 className="font-editorial mb-2.5 text-[17px] font-semibold tracking-tight text-ink">
             {section.title}
           </h3>
           {section.paragraph && <MarkdownView content={section.paragraph} />}
           {section.points.length > 0 && (
-            <ul className="mt-2.5 list-disc space-y-2 pl-5 text-[14px] leading-[1.8] text-[#2D3830] marker:text-[#7C8B71]">
+            <ul className="mt-2.5 list-disc space-y-2 pl-5 text-[14px] leading-[1.8] text-body marker:text-moss">
               {section.points.map((point, pointIndex) => (
                 <li key={pointIndex}>
                   <MarkdownView content={point} className="[&>p]:my-0 [&>p]:leading-[1.8]" />
@@ -91,14 +91,14 @@ export function ProfileBody({
       ))}
       <aside
         aria-label={FUN_FACT_LABELS[category]}
-        className="relative isolate overflow-hidden rounded-[1.4rem] border border-[#E1E6D7] bg-[#F1F3E9] px-5 py-6 sm:px-6"
+        className="relative isolate overflow-hidden rounded-[1.4rem] border border-moss-line bg-moss-soft px-5 py-6 sm:px-6"
       >
-        <Icon aria-hidden="true" className="pointer-events-none absolute -right-3 -top-4 -z-10 h-32 w-32 rotate-[-22deg] text-[#7D916C]/10" strokeWidth={0.8} />
-        <div className="mb-3 flex items-center gap-2 text-[#576B48]">
+        <Icon aria-hidden="true" className="pointer-events-none absolute -right-3 -top-4 -z-10 h-32 w-32 rotate-[-22deg] text-moss/10" strokeWidth={0.8} />
+        <div className="mb-3 flex items-center gap-2 text-moss">
           <Icon aria-hidden="true" className="h-4 w-4" strokeWidth={1.5} />
           <h3 className="font-editorial text-lg font-medium">小趣闻</h3>
         </div>
-        <MarkdownView content={profile.fun_fact} className="[&>p]:my-0 [&>p]:text-[#53604D] [&>p]:leading-[1.85]" />
+        <MarkdownView content={profile.fun_fact} className="[&>p]:my-0 [&>p]:text-secondary [&>p]:leading-[1.85]" />
       </aside>
     </div>
   );

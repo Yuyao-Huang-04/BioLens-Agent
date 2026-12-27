@@ -78,7 +78,7 @@ export async function reconcileIdentifyEvidence(params: {
     if (payload.identification) payload = { ...payload, identification: { ...payload.identification,
       verification: { ...payload.identification.verification, source: "unverified", taxon_id: undefined,
         wikipedia_url: undefined, conservation_status: undefined,
-        reference_images: [], reference_image_url: undefined,
+        reference_images: [], reference_image_url: undefined, reference_issue: undefined,
         reference_source: undefined, reference_title: undefined } } };
     trace.push({
       step: "inaturalist_verify",
@@ -488,6 +488,7 @@ export async function reconcileIdentifyEvidence(params: {
         reference_source: referenceSource,
         reference_title: referenceTitle,
         reference_images: gallery.images,
+        reference_issue: prefetchedCommons?.issue,
         wikipedia_url: wikipediaUrl,
         conservation_status: inat.verified ? inat.conservation_status : undefined,
         plant_conservation: plantConservation,

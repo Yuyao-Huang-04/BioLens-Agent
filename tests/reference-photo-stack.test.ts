@@ -42,4 +42,22 @@ describe("reference photo stack", () => {
     assert.match(html, /暂无合适参考图/);
     assert.ok(!html.includes("<img") && !html.includes("<button"));
   });
+
+  it("uses the stored preview as the cover even when the remote host is offline", () => {
+    const html = renderToStaticMarkup(createElement(ReferencePhotoStack, { speciesName: "龟背竹",
+      images: [{ url: "https://example.com/remote.jpg", title: "Leaf", source: "wikimedia_commons",
+        preview_data_url: "data:image/webp;base64,AAAA" }] }));
+    assert.match(html, /src="data:image\/webp;base64,AAAA"/);
+    assert.doesNotMatch(html, /remote.jpg/);
+  });
+
+  it("distinguishes retrieval failure from a lack of verified matches", () => {
+    for (const issue of ["search_failed", "no_match"] as const) {
+      const html = renderToStaticMarkup(createElement(ReferencePhotoStack, { images: [], speciesName: "龟背竹",
+        scientificName: "Monstera deliciosa", issue }));
+      assert.match(html, issue === "search_failed" ? /图库检索失败/ : /暂无匹配照片/);
+      assert.match(html, /search=Monstera%20deliciosa/);
+      assert.doesNotMatch(html, /<img/);
+    }
+  });
 });

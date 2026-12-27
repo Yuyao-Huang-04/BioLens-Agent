@@ -19,7 +19,7 @@ export function ThinkingDuration({ trace }: { trace: PipelineTraceStep[] }) {
   return (
     <span
       title="累计模型响应耗时，包含思考、生成及网络等待，不含查库耗时。"
-      className="shrink-0 whitespace-nowrap text-[11px] font-normal tabular-nums text-[#8C968E]"
+      className="shrink-0 whitespace-nowrap text-[11px] font-normal tabular-nums text-caption"
     >
       思考用时 {seconds.toFixed(1)} 秒
     </span>

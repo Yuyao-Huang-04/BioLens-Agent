@@ -2,13 +2,13 @@ import { referenceGallerySearchPlan, type ReferenceGalleryInput } from "../refer
 import { searchCommonsImages, type CommonsAttempt } from "../wikimedia-commons";
 import { referenceImageKey, uniqueReferenceImages } from "../reference-images";
 import { createEmptyUsage } from "../context-window";
-import type { ReferenceImage, TokenUsage } from "../schema";
+import type { ReferenceImage, TokenUsage, Verification } from "../schema";
 import { addTokenUsage } from "./model-client";
 import { normalizeEvidenceQuery as normalize } from "./evidence";
 import type { TraceCollector } from "./trace";
 import type { ImageReviewer } from "./image-review";
 
-export type PrefetchResult = { images: ReferenceImage[]; attempts: CommonsAttempt[]; durationMs: number; complete: true; reviewed: true };
+export type PrefetchResult = { images: ReferenceImage[]; attempts: CommonsAttempt[]; durationMs: number; complete: true; reviewed: true; issue?: Verification["reference_issue"] };
 
 function sameTarget(a: ReferenceGalleryInput, b: ReferenceGalleryInput): boolean {
   const names = (v: ReferenceGalleryInput) => [v.scientificName, v.verifiedQuery, v.inaturalist?.verified ? v.inaturalist.matched_name : ""].map(normalize).filter(Boolean);
@@ -46,7 +46,12 @@ export class ReferenceGalleryPrefetch {
     let stopped = false, ended = false;
     let resolveStop!: (value: PrefetchResult | undefined) => void;
     const stopResult = new Promise<PrefetchResult | undefined>(resolve => { resolveStop = resolve; });
-    const snapshot = (): PrefetchResult => ({ images: uniqueReferenceImages(accepted), attempts: [...attempts], durationMs: Date.now() - started, complete: true, reviewed: true });
+    let issue: PrefetchResult["issue"] = "search_failed";
+    const snapshot = (): PrefetchResult => ({
+      images: uniqueReferenceImages(accepted), attempts: [...attempts],
+      durationMs: Date.now() - started, complete: true, reviewed: true,
+      ...(!accepted.length && { issue }),
+    });
     const span = this.options.collector?.startSpan({ name: "tool.commons_images_prefetch", kind: "tool",
       input: { scientific_name: input.scientificName, common_name: input.commonName, queries: plan.queries, target_count: 3, max_review_rounds: 2 },
       attributes: { initiator: "image_branch", independent_of_body: true, source: "wikimedia_commons" } });
@@ -57,35 +62,62 @@ export class ReferenceGalleryPrefetch {
     };
     const parentAbort = () => cancel("识别取消或运行预算耗尽，停止图片分支。");
     this.options.signals.forEach(signal => signal?.addEventListener("abort", parentAbort, { once: true }));
-    const timer = setTimeout(() => { controller.abort(); resolveStop(snapshot()); }, Math.max(1, Math.min(this.options.timeoutMs ?? 30000, remaining)));
+    const timer = setTimeout(() => {
+      issue = "timeout";
+      controller.abort();
+      resolveStop(snapshot());
+    }, Math.max(1, Math.min(this.options.timeoutMs ?? 30000, remaining)));
     const work = (async () => {
       let queries = plan.queries;
       for (let round = 1; round <= 2 && accepted.length < 3 && !controller.signal.aborted; round++) {
         const searchSpan = this.options.collector?.startSpan({ name: "tool.commons_search", kind: "tool",
           parentSpanId: span?.spanId, input: { queries, round, exclude_count: tried.length }, attributes: { source: "wikimedia_commons" } });
+        // Close the span synchronously on cancellation. A pending backoff can settle after final_result.
+        const closeSearch = () => searchSpan?.end({ status: "skipped", detail: "图片检索已停止。" });
+        controller.signal.addEventListener("abort", closeSearch, { once: true });
         let raw: { images: ReferenceImage[]; attempts: CommonsAttempt[] };
         try {
           raw = round === 1 && input.preloadedCommons ? input.preloadedCommons
-            : await searchCommonsImages(queries, 6, tried.flatMap(image => [image.url, ...(image.original_url ? [image.original_url] : [])]), this.options.fetchImpl, controller.signal);
+            : await searchCommonsImages(queries, 6,
+              tried.flatMap(image => [image.url, ...(image.original_url ? [image.original_url] : [])]),
+              this.options.fetchImpl, controller.signal, {
+                category: plan.category,
+                categoryOnly: attempts.some(attempt => attempt.code === "cirrussearch-too-busy-error"),
+              });
+          if (controller.signal.aborted) break;
           searchSpan?.end({ status: raw.images.length ? "ok" : "degraded", detail: `第 ${round} 批 Commons 候选检索完成。`, output: { images: raw.images.length, attempts: raw.attempts } });
         } catch (error) {
+          if (controller.signal.aborted) break;
           searchSpan?.end({ status: "error", detail: "Commons 检索失败，保留已通过的图片，不影响正文。", errorCode: "COMMONS_SEARCH_FAILED" });
           throw error;
+        } finally {
+          controller.signal.removeEventListener("abort", closeSearch);
         }
         attempts.push(...raw.attempts);
-        if (controller.signal.aborted) break;
         const seen = new Set(tried.map(referenceImageKey));
         const candidates = uniqueReferenceImages(raw.images.filter(image => image.source === "wikimedia_commons" && !seen.has(referenceImageKey(image))), 6);
-        if (!candidates.length || !this.options.reviewer) break;
+        if (!candidates.length) {
+          if (!tried.length && attempts.every(a => a.outcome === "not_found" || a.outcome === "found")) issue = "not_found";
+          if (attempts.at(-1)?.outcome === "timeout") issue = "timeout";
+          break;
+        }
+        issue = "review_failed";
+        if (!this.options.reviewer) break;
         tried.push(...candidates);
         const batch = candidates.map((image, i) => ({ id: `r${round}_${i + 1}`, image }));
         const review = await this.options.reviewer(input, batch, controller.signal, round);
         if (controller.signal.aborted) break;
+        if (review.loadFailed) issue = "load_failed";
+        else if (review.decisions.length) issue = "no_match";
         const counts = new Map<string, number>();
         review.decisions.forEach(item => counts.set(item.id, (counts.get(item.id) ?? 0) + 1));
         for (const decision of review.decisions) {
           const candidate = batch.find(item => item.id === decision.id);
-          if (candidate && decision.verdict === "suitable" && counts.get(decision.id) === 1 && !accepted.some(image => referenceImageKey(image) === referenceImageKey(candidate.image))) accepted.push(candidate.image);
+          if (candidate && decision.verdict === "suitable" && counts.get(decision.id) === 1 &&
+              !accepted.some(image => referenceImageKey(image) === referenceImageKey(candidate.image))) {
+            const preview = review.previews?.get(candidate.id);
+            accepted.push(preview ? { ...candidate.image, preview_data_url: preview } : candidate.image);
+          }
           if (accepted.length >= 3) break;
         }
         queries = [...new Set(review.retryQueries.filter(query => query.trim() && query.length <= 120 && !/https?:|[\r\n]/i.test(query)))].slice(0, 3);
@@ -97,7 +129,7 @@ export class ReferenceGalleryPrefetch {
       if (stopped || !value) return undefined;
       span?.end({ status: value.images.length === 3 ? "ok" : "degraded",
         detail: `Commons 图片分支完成：${value.images.length} 张通过视觉审核；仅保留已通过图片，不足不凑图，不重写正文。`,
-        output: { approved_images: value.images.length, attempts: value.attempts, reviewed: true, source: "wikimedia_commons" } });
+        output: { approved_images: value.images.length, attempts: value.attempts, issue: value.issue, reviewed: true, source: "wikimedia_commons" } });
       return value;
     }).finally(() => {
       ended = true; clearTimeout(timer);

@@ -147,17 +147,17 @@ export function ExpertChatPanel({
   };
 
   return (
-    <section className="rounded-3xl border border-[#E8E6DF] bg-white p-5 sm:p-6">
-      <div className="flex items-center justify-between gap-3 border-b border-[#EFECE6] pb-4">
+    <section className="rounded-3xl border border-line bg-surface p-5 sm:p-6">
+      <div className="flex items-center justify-between gap-3 border-b border-rule pb-4">
         <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#EFF4F0] text-[#1E4D36]">
+          <div className="section-icon">
             <MessageSquareText className="h-4 w-4" strokeWidth={1.7} />
           </div>
           <div className="min-w-0">
-            <h3 className="font-editorial text-base font-semibold text-[#1B241E]">
+            <h3 className="text-base font-semibold text-ink">
               博物专家对话
             </h3>
-            <p className="truncate text-xs text-[#8C968E]">
+            <p className="truncate text-xs text-caption">
               {result?.identification
                 ? `当前档案：${result.identification.common_name}`
                 : "完成识别或直接传图追问习性、养护与鉴别"}
@@ -170,7 +170,7 @@ export function ExpertChatPanel({
             type="button"
             onClick={onReturn ?? onNewSession}
             title={onReturn ? "返回查看词条前的生物识别页面" : "清空当前上下文，开始下一次识别"}
-            className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-[#E2DFD7] bg-[#FAF9F6] px-3 text-xs font-medium text-[#5B675E] transition hover:border-[#1E4D36]/40 hover:bg-[#EFF4F0] hover:text-[#1E4D36]"
+            className="control control-secondary control-small shrink-0"
           >
             {onReturn ? <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.7} /> : <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.7} />}
             <span>{onReturn ? "返回" : "新建识别"}</span>
@@ -181,7 +181,7 @@ export function ExpertChatPanel({
       {/* Conversation thread */}
       <div ref={threadRef} className="mt-4 max-h-[440px] space-y-3.5 overflow-y-auto pr-1">
         {messages.length === 0 ? (
-          <div className="rounded-2xl bg-[#FAF9F6] px-4 py-6 text-center text-xs text-[#8C968E]">
+          <div className="rounded-2xl bg-canvas px-4 py-6 text-center text-[13px] leading-relaxed text-secondary">
             {isIdentifying
               ? "正在进行物种辨识，完成后即可结合档案在此继续追问。"
               : `输入您的疑问或上传局部照片，${modelSpec.displayName} 将结合当前档案为您解答。`}
@@ -205,8 +205,8 @@ export function ExpertChatPanel({
                 <div
                   className={`min-w-0 max-w-[90%] rounded-2xl px-4 py-3 text-sm sm:max-w-[85%] ${
                     isUser
-                      ? "bg-[#1E4D36] text-white"
-                      : "bg-[#F6F5F0] text-[#1B241E]"
+                      ? "bg-action text-on-action"
+                      : "bg-canvas text-ink"
                   }`}
                 >
                   {isUser ? (
@@ -236,7 +236,7 @@ export function ExpertChatPanel({
                   ) : (
                     <>
                       {msg.active_skills && msg.active_skills.length > 0 && (
-                        <div className="mb-1.5 text-[10.5px] text-[#8C968E]">
+                        <div className="mb-1.5 text-[10.5px] text-caption">
                           已加载技能：
                           {msg.active_skills.map((s) => s.title).join(" · ")}
                         </div>
@@ -244,7 +244,7 @@ export function ExpertChatPanel({
                       {(msg.thinking_summary ||
                         (msg.pipeline_trace &&
                           msg.pipeline_trace.length > 0)) && (
-                        <div className="mb-2 border-b border-[#E5E2D9] pb-1.5">
+                        <div className="mb-2 border-b border-edge pb-1.5">
                           <button
                             type="button"
                             onClick={() =>
@@ -253,7 +253,7 @@ export function ExpertChatPanel({
                                 [msgKey]: !prev[msgKey],
                               }))
                             }
-                            className="inline-flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-[#5B675E] hover:text-[#1E4D36]"
+                            className="inline-flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-secondary hover:text-pine"
                           >
                             <span>
                               {msg.thinking_summary &&
@@ -276,7 +276,7 @@ export function ExpertChatPanel({
                           {thoughtOpen && (
                             <div className="mt-2 space-y-2.5">
                               {msg.thinking_summary && (
-                                <p className="text-[11.5px] leading-relaxed whitespace-pre-wrap text-[#5B675E]">
+                                <p className="text-[11.5px] leading-relaxed whitespace-pre-wrap text-secondary">
                                   {msg.thinking_summary}
                                 </p>
                               )}
@@ -313,19 +313,19 @@ export function ExpertChatPanel({
             (liveStream.timeline.length > 0 ||
               liveStream.thoughtText.trim() ||
               liveStream.answerPreview.trim()) ? (
-              <div className="max-w-[90%] space-y-2.5 rounded-2xl bg-[#F6F5F0] px-4 py-3 text-sm text-[#1B241E] sm:max-w-[85%]">
+              <div className="max-w-[90%] space-y-2.5 rounded-2xl bg-canvas px-4 py-3 text-sm text-ink sm:max-w-[85%]">
                 <LiveAgentActivityPanel stream={liveStream} compact />
                 {liveStream.answerPreview.trim() && (
-                  <div className="border-t border-[#E5E2D9] pt-2">
+                  <div className="border-t border-edge pt-2">
                     <MarkdownView
                       content={cleanLatexNotation(liveStream.answerPreview)}
                     />
-                    <span className="mt-1 inline-block h-3.5 w-1.5 animate-pulse bg-[#1E4D36]/70" />
+                    <span className="mt-1 inline-block h-3.5 w-1.5 animate-pulse bg-pine/70" />
                   </div>
                 )}
               </div>
             ) : (
-              <div className="inline-flex items-center gap-2 rounded-full bg-[#EFF4F0] px-3.5 py-2 text-xs text-[#1E4D36]">
+              <div className="inline-flex items-center gap-2 rounded-full bg-mint px-3.5 py-2 text-xs text-pine">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 <span>正在思考中...</span>
               </div>
@@ -335,13 +335,13 @@ export function ExpertChatPanel({
       </div>
 
       {error && (
-        <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-[#F2C6C2] bg-[#FEF3F2] px-3.5 py-2.5 text-xs text-[#7A1B14]">
+        <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-danger-line bg-danger-soft px-3.5 py-2.5 text-xs text-danger-ink">
           <span className="min-w-0 flex-1 leading-relaxed">{error}</span>
           {canRetry && (
             <button
               type="button"
               onClick={retryLastQuestion}
-              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#B42318] px-3 py-1 text-[11px] font-medium text-white transition hover:bg-[#911C13]"
+              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-danger-solid px-3 py-1 text-[11px] font-medium text-white transition hover:bg-danger-hover"
             >
               <RotateCcw className="h-3 w-3" strokeWidth={1.9} />
               <span>重试</span>
@@ -363,12 +363,12 @@ export function ExpertChatPanel({
       />
 
       {(pendingPhotos.length > 0 || isProcessingPhotos) && (
-        <div className="mt-3 flex items-center justify-between gap-2 rounded-2xl border border-[#E8E6DF] bg-[#FAF9F6] px-3 py-2">
+        <div className="mt-3 flex items-center justify-between gap-2 rounded-2xl border border-line bg-canvas px-3 py-2">
           <div className="flex items-center gap-2 overflow-x-auto">
             {pendingPhotos.map((photo, idx) => (
               <div
                 key={photo.id}
-                className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-[#E8E6DF] bg-[#F4F3EE]"
+                className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-line bg-muted"
               >
                 <SafeImage
                   src={photo.previewUrl}
@@ -380,24 +380,24 @@ export function ExpertChatPanel({
                   disabled={isSending}
                   onClick={() => removeChatPhoto(photo.id)}
                   aria-label={`移除照片 ${idx + 1}`}
-                  className="absolute top-0.5 right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-black/65 text-white transition hover:bg-[#B42318]"
+                  className="absolute top-0.5 right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-black/65 text-white transition hover:bg-danger-solid"
                 >
                   <X className="h-2.5 w-2.5" strokeWidth={2.2} />
                 </button>
               </div>
             ))}
             {isProcessingPhotos && (
-              <div className="flex h-12 items-center gap-1.5 px-2 text-xs text-[#1E4D36]">
+              <div className="flex h-12 items-center gap-1.5 px-2 text-xs text-pine">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 <span>正在处理图片...</span>
               </div>
             )}
           </div>
           <div className="shrink-0 text-right">
-            <div className="font-mono text-[10.5px] text-[#5B675E]">
+            <div className="font-mono text-[10.5px] text-secondary">
               {pendingPhotos.length}/{MAX_IMAGES}
             </div>
-            <div className="text-[10.5px] text-[#8C968E]">
+            <div className="text-[10.5px] text-caption">
               不读取拍摄时间与位置信息
             </div>
           </div>
@@ -412,7 +412,7 @@ export function ExpertChatPanel({
             void sendQuestion(input);
           }
         }}
-        className="mt-4 flex items-center gap-2 rounded-full border border-[#E2DFD7] bg-[#FAF9F6] p-1.5 pl-2.5 has-[input:focus]:border-[#1E4D36] has-[input:focus]:bg-white"
+        className="chat-composer mt-4"
       >
         <button
           type="button"
@@ -425,9 +425,9 @@ export function ExpertChatPanel({
           onClick={() => fileInputRef.current?.click()}
           title="上传照片（不读取时间与位置）"
           aria-label="上传照片（不读取时间与位置）"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#5B675E] transition hover:bg-[#EFF4F0] hover:text-[#1E4D36] disabled:cursor-not-allowed disabled:opacity-40"
+          className="control attach-photo"
         >
-          <ImagePlus className="h-4 w-4" strokeWidth={1.8} />
+          <ImagePlus size={18} strokeWidth={1.8} />
         </button>
         <input
           type="text"
@@ -435,8 +435,8 @@ export function ExpertChatPanel({
           disabled={isSending || isIdentifying}
           onChange={(e) => setInput(e.target.value)}
           onPaste={handleInputPaste}
-          placeholder="输入你的问题或上传照片给BioLens，即可获取进一步的回答"
-          className="min-h-[38px] flex-1 bg-transparent text-sm text-[#1B241E] placeholder:text-[#8C968E] focus:outline-none disabled:opacity-50"
+          placeholder="提问或补充照片…"
+          className="min-h-[38px] min-w-0 flex-1 bg-transparent text-sm text-ink placeholder:text-caption focus:outline-none disabled:opacity-50"
         />
         <ContextWindowRing
           usage={liveUsage}
@@ -453,7 +453,7 @@ export function ExpertChatPanel({
             onClick={cancelSending}
             title="停止回答"
             aria-label="停止回答"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#B42318] text-white transition hover:bg-[#911C13]"
+            className="control send-message bg-danger-solid text-white hover:bg-danger-hover"
           >
             <Square className="h-3.5 w-3.5 fill-current" strokeWidth={2} />
           </button>
@@ -466,9 +466,9 @@ export function ExpertChatPanel({
               (!input.trim() && pendingPhotos.length === 0)
             }
             aria-label="发送"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#1E4D36] text-white transition hover:bg-[#163B29] disabled:bg-[#1E4D36]/30"
+            className="control control-primary send-message"
           >
-            <ArrowUp className="h-4 w-4" strokeWidth={2} />
+            <ArrowUp size={19} strokeWidth={2.25} />
           </button>
         )}
       </form>

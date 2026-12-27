@@ -77,10 +77,10 @@ export function ContextWindowRing({
 
   const ringColor =
     rawPct > 85
-      ? "#B42318"
+      ? "var(--color-danger)"
       : rawPct >= compactionTriggerPct
-        ? "#9A5B13"
-        : "#1E4D36";
+        ? "var(--color-caution)"
+        : "var(--color-pine)";
 
   const pctText = formatUsagePercent(used, limit);
   const compactRatioText = `${formatTokenCount(used)} / ${formatTokenCount(limit)}`;
@@ -129,7 +129,7 @@ export function ContextWindowRing({
         }}
         aria-label={`${label}：已使用 ${pctText}（${compactRatioText}）`}
         aria-expanded={isOpen}
-        className="group flex items-center justify-center rounded-full p-1 transition hover:bg-[#F4F3EE] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4D36]/40"
+        className="group flex items-center justify-center rounded-full p-1 transition hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-pine/40"
       >
         <svg
           width={size}
@@ -144,7 +144,7 @@ export function ContextWindowRing({
             cy="12"
             r={radius}
             fill="none"
-            stroke="#E5E2D9"
+            stroke="var(--color-edge)"
             strokeWidth={strokeWidth}
           />
           {/* Progress arc */}
@@ -170,15 +170,15 @@ export function ContextWindowRing({
         <div
           role="dialog"
           aria-label={label}
-          className={`absolute right-0 z-50 w-64 max-w-[calc(100vw-2rem)] rounded-2xl border border-[#E8E6DF] bg-white p-4 text-left shadow-lg ${
+          className={`context-popover absolute right-0 z-50 w-64 rounded-2xl border border-line bg-surface p-4 text-left shadow-lg ${
             placement === "top" ? "bottom-full mb-2.5" : "top-full mt-2.5"
           }`}
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-[#1B241E]">
+            <span className="shrink-0 text-xs font-semibold text-ink">
               {label}
             </span>
-            <span className="rounded-full bg-[#F4F3EE] px-2 py-0.5 font-mono text-[10px] text-[#5B675E]">
+            <span className="min-w-0 truncate rounded-full bg-muted px-2 py-0.5 font-mono text-[10px] text-secondary">
               {modelName}
             </span>
           </div>
@@ -190,12 +190,12 @@ export function ContextWindowRing({
             >
               {pctText}
             </span>
-            <span className="font-mono text-xs font-medium text-[#5B675E] tabular-nums">
+            <span className="font-mono text-xs font-medium text-secondary tabular-nums">
               {compactRatioText}
             </span>
           </div>
 
-          <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#EFECE6]">
+          <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-rule">
             <div
               className="h-full rounded-full transition-all duration-300"
               style={{
@@ -205,30 +205,30 @@ export function ContextWindowRing({
             />
           </div>
 
-          <div className="mt-1.5 font-mono text-[10.5px] text-[#8C968E] tabular-nums">
+          <div className="mt-1.5 font-mono text-[10.5px] text-caption tabular-nums">
             {exactRatioText}
           </div>
 
-          <div className="mt-3 divide-y divide-[#EFECE6] border-t border-[#EFECE6] pt-1 text-[11.5px]">
+          <div className="mt-3 divide-y divide-rule border-t border-rule pt-1 text-[11.5px]">
             <div className="flex items-center justify-between py-1.5">
-              <span className="text-[#5B675E]">输入上下文 (Prompt)</span>
-              <span className="font-mono text-[#1B241E] tabular-nums">
+              <span className="text-secondary">输入上下文 (Prompt)</span>
+              <span className="font-mono text-ink tabular-nums">
                 {usage.prompt_tokens.toLocaleString("en-US")}
               </span>
             </div>
 
             {usage.thoughts_tokens > 0 && (
               <div className="flex items-center justify-between py-1.5">
-                <span className="text-[#5B675E]">深度思考 (Thoughts)</span>
-                <span className="font-mono text-[#1B241E] tabular-nums">
+                <span className="text-secondary">深度思考 (Thoughts)</span>
+                <span className="font-mono text-ink tabular-nums">
                   {usage.thoughts_tokens.toLocaleString("en-US")}
                 </span>
               </div>
             )}
 
             <div className="flex items-center justify-between py-1.5">
-              <span className="text-[#5B675E]">模型输出 (Output)</span>
-              <span className="font-mono text-[#1B241E] tabular-nums">
+              <span className="text-secondary">模型输出 (Output)</span>
+              <span className="font-mono text-ink tabular-nums">
                 {usage.candidates_tokens.toLocaleString("en-US")}
               </span>
             </div>
@@ -236,15 +236,15 @@ export function ContextWindowRing({
             {typeof messageCount === "number" &&
               typeof maxMessages === "number" && (
                 <div className="flex items-center justify-between py-1.5">
-                  <span className="text-[#5B675E]">对话轮次窗口</span>
-                  <span className="font-mono text-[#1B241E] tabular-nums">
+                  <span className="text-secondary">对话轮次窗口</span>
+                  <span className="font-mono text-ink tabular-nums">
                     {messageCount} / {maxMessages} 条
                   </span>
                 </div>
               )}
           </div>
 
-          <div className="mt-2.5 flex items-center justify-between text-[10.5px] text-[#8C968E]">
+          <div className="mt-2.5 flex items-center justify-between text-[10.5px] text-caption">
             <span>{usage.estimated ? "来源：实时估算" : "来源：API 实测"}</span>
             <span>上限 {formatTokenCount(limit)}</span>
           </div>
@@ -252,8 +252,8 @@ export function ContextWindowRing({
           <div
             className={`mt-2 rounded-xl border px-2.5 py-1.5 text-[10.5px] leading-relaxed ${
               willAutoCompact
-                ? "border-[#E8D5B5] bg-[#FFFAEB] text-[#7A4A10]"
-                : "border-[#EFECE6] bg-[#FAF9F6] text-[#5B675E]"
+                ? "border-caution-line bg-caution-soft text-caution"
+                : "border-rule bg-canvas text-secondary"
             }`}
           >
             {willAutoCompact

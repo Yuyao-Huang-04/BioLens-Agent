@@ -31,33 +31,33 @@ const KIND_STYLES: Record<
 > = {
   agent: {
     label: "AGENT",
-    pill: "bg-[#EFF4F0] text-[#1E4D36]",
-    bar: "bg-[#1E4D36]",
+    pill: "bg-mint text-pine",
+    bar: "bg-pine",
   },
   llm: {
     label: "LLM",
-    pill: "bg-[#EEF2F6] text-[#2B4C6F]",
-    bar: "bg-[#3B6B9B]",
+    pill: "bg-ocean-soft text-ocean",
+    bar: "bg-ocean",
   },
   tool: {
     label: "TOOL",
-    pill: "bg-[#E9F5EE] text-[#17603D]",
-    bar: "bg-[#2C7A51]",
+    pill: "bg-mint text-pine",
+    bar: "bg-pine",
   },
   verifier: {
     label: "VERIFY",
-    pill: "bg-[#FEF5E7] text-[#9A5B13]",
-    bar: "bg-[#C2781F]",
+    pill: "bg-caution-soft text-caution",
+    bar: "bg-caution",
   },
   repair: {
     label: "REPAIR",
-    pill: "bg-[#F3EFFA] text-[#5B3A8C]",
-    bar: "bg-[#7A52B3]",
+    pill: "bg-violet-soft text-violet-ink",
+    bar: "bg-violet-ink",
   },
   guardrail: {
     label: "GUARD",
-    pill: "bg-[#FEF3F2] text-[#B42318]",
-    bar: "bg-[#C93B2B]",
+    pill: "bg-danger-soft text-danger",
+    bar: "bg-danger",
   },
 };
 
@@ -75,7 +75,7 @@ export function ActiveSkillsList({
       <div
         className={`${
           compact ? "mb-1.5 text-[11px]" : "mb-2 text-xs"
-        } font-medium text-[#8C968E]`}
+        } font-medium text-caption`}
       >
         按需激活的领域 Skill
       </div>
@@ -83,7 +83,7 @@ export function ActiveSkillsList({
         {skills.map((skill) => (
           <span
             key={skill.id}
-            className={`inline-flex items-center rounded-full bg-[#EFF4F0] font-medium text-[#1E4D36] ${
+            className={`inline-flex items-center rounded-full bg-mint font-medium text-pine ${
               compact
                 ? "gap-1 px-2.5 py-0.5 text-[11px]"
                 : "gap-1.5 px-3 py-1 text-xs"
@@ -125,7 +125,7 @@ export function TokenUsageStrip({
   return (
     <div
       aria-label="本次识别 Token 用量"
-      className={`rounded-2xl border border-[#EFECE6] bg-[#FAF9F6] ${
+      className={`rounded-2xl border border-rule bg-canvas ${
         compact ? "px-3.5 py-2.5" : "px-4 py-3"
       }`}
     >
@@ -133,28 +133,28 @@ export function TokenUsageStrip({
         <span
           className={`${
             compact ? "text-[11px]" : "text-xs"
-          } font-medium text-[#5B675E]`}
+          } font-medium text-secondary`}
         >
           模型 Token 用量
         </span>
-        <span className="rounded-full bg-white px-2 py-0.5 font-mono text-[10px] text-[#8C968E]">
+        <span className="rounded-full bg-surface px-2 py-0.5 font-mono text-[10px] text-caption">
           {usage.estimated ? "估算" : "API 实测"}
         </span>
       </div>
-      <div className="mt-2 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[11px] text-[#5B675E]">
+      <div className="mt-2 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[11px] text-secondary">
         {items.map((item) => (
           <span key={item.label} className="inline-flex items-baseline gap-1">
             <span>{item.label}</span>
-            <span className="font-mono font-medium text-[#1B241E] tabular-nums">
+            <span className="font-mono font-medium text-ink tabular-nums">
               {item.value.toLocaleString("en-US")}
             </span>
           </span>
         ))}
       </div>
       {showCumulative && cumulativeUsage && (
-        <div className="mt-1.5 flex items-center justify-between border-t border-[#EFECE6] pt-1.5 text-[10.5px] text-[#8C968E]">
+        <div className="mt-1.5 flex items-center justify-between border-t border-rule pt-1.5 text-[10.5px] text-caption">
           <span>多轮闭环累计消耗</span>
-          <span className="font-mono font-medium text-[#1E4D36] tabular-nums">
+          <span className="font-mono font-medium text-pine tabular-nums">
             {cumulativeUsage.total_tokens.toLocaleString("en-US")} tok
           </span>
         </div>
@@ -297,7 +297,7 @@ export function AgentTraceInspector({
             <span
               className={`${
                 compact ? "text-[11px]" : "text-xs"
-              } font-medium text-[#5B675E]`}
+              } font-medium text-secondary`}
             >
               {heading}
             </span>
@@ -305,37 +305,37 @@ export function AgentTraceInspector({
               type="button"
               onClick={handleCopyTraceId}
               title={`点击复制 Trace ID：${resolvedTraceId}`}
-              className="inline-flex items-center gap-1 rounded-full bg-[#F4F3EE] px-2 py-0.5 font-mono text-[10px] text-[#5B675E] transition hover:bg-[#EFF4F0] hover:text-[#1E4D36]"
+              className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 font-mono text-[10px] text-secondary transition hover:bg-mint hover:text-pine"
             >
               <span>{resolvedTraceId}</span>
               {copiedId ? (
-                <Check className="h-2.5 w-2.5 text-[#1E4D36]" />
+                <Check className="h-2.5 w-2.5 text-pine" />
               ) : (
                 <Copy className="h-2.5 w-2.5 opacity-60" />
               )}
             </button>
           </div>
         ) : (
-          <span className="rounded-full bg-[#F4F3EE] px-2 py-0.5 font-mono text-[10px] text-[#5B675E]">
+          <span className="rounded-full bg-muted px-2 py-0.5 font-mono text-[10px] text-secondary">
             {resolvedTraceId} · {spans.length} spans
           </span>
         )}
 
         <div className="flex items-center gap-1.5">
           {cacheHitCount > 0 && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#EFF4F0] px-2 py-0.5 font-mono text-[9.5px] font-medium text-[#1E4D36]">
+            <span className="inline-flex items-center gap-1 rounded-full bg-mint px-2 py-0.5 font-mono text-[9.5px] font-medium text-pine">
               <Database className="h-2.5 w-2.5" />
               <span>{cacheHitCount} cache</span>
             </span>
           )}
-          <div className="inline-flex rounded-full bg-[#F4F3EE] p-0.5 text-[10px]">
+          <div className="inline-flex rounded-full bg-muted p-0.5 text-[10px]">
             <button
               type="button"
               onClick={() => setViewMode("waterfall")}
               className={`rounded-full px-2 py-0.5 font-medium transition ${
                 viewMode === "waterfall"
-                  ? "bg-white text-[#1E4D36] shadow-2xs"
-                  : "text-[#5B675E] hover:text-[#1B241E]"
+                  ? "bg-surface text-pine shadow-2xs"
+                  : "text-secondary hover:text-ink"
               }`}
             >
               瀑布图
@@ -345,8 +345,8 @@ export function AgentTraceInspector({
               onClick={() => setViewMode("steps")}
               className={`rounded-full px-2 py-0.5 font-medium transition ${
                 viewMode === "steps"
-                  ? "bg-white text-[#1E4D36] shadow-2xs"
-                  : "text-[#5B675E] hover:text-[#1B241E]"
+                  ? "bg-surface text-pine shadow-2xs"
+                  : "text-secondary hover:text-ink"
               }`}
             >
               步骤
@@ -357,7 +357,7 @@ export function AgentTraceInspector({
             onClick={handleExportTraceJson}
             title="导出 OpenTelemetry 风格 Trace JSON（可用于离线 Replay / Eval）"
             aria-label="导出 Trace JSON"
-            className="inline-flex items-center gap-1 rounded-full border border-[#E2DFD7] bg-white px-2 py-0.5 text-[10px] font-medium text-[#5B675E] transition hover:border-[#1E4D36]/40 hover:bg-[#EFF4F0] hover:text-[#1E4D36]"
+            className="inline-flex items-center gap-1 rounded-full border border-edge bg-surface px-2 py-0.5 text-[10px] font-medium text-secondary transition hover:border-pine/40 hover:bg-mint hover:text-pine"
           >
             <Download className="h-2.5 w-2.5" />
             <span>Replay JSON</span>
@@ -369,7 +369,7 @@ export function AgentTraceInspector({
         <LegacyPipelineSteps trace={trace} compact={compact} />
       ) : (
         <div
-          className={`divide-y divide-[#EFECE6] rounded-2xl border border-[#EFECE6] bg-[#FAF9F6] ${
+          className={`divide-y divide-rule rounded-2xl border border-rule bg-canvas ${
             compact ? "px-2.5" : "px-3.5"
           }`}
         >
@@ -409,19 +409,19 @@ export function AgentTraceInspector({
                       style={{ paddingLeft: `${depth * 10}px` }}
                     >
                       {expanded ? (
-                        <ChevronDown className="h-3 w-3 shrink-0 text-[#8C968E]" />
+                        <ChevronDown className="h-3 w-3 shrink-0 text-caption" />
                       ) : (
-                        <ChevronRight className="h-3 w-3 shrink-0 text-[#8C968E]" />
+                        <ChevronRight className="h-3 w-3 shrink-0 text-caption" />
                       )}
                       <span
                         className={`h-1.5 w-1.5 shrink-0 rounded-full ${
                           span.status === "ok"
-                            ? "bg-[#1E4D36]"
+                            ? "bg-pine"
                             : span.status === "degraded"
-                              ? "bg-[#9A5B13]"
+                              ? "bg-caution"
                               : span.status === "error"
-                                ? "bg-[#B42318]"
-                                : "bg-[#C5C0B4]"
+                                ? "bg-danger"
+                                : "bg-frame"
                         }`}
                       />
                       <span
@@ -429,16 +429,16 @@ export function AgentTraceInspector({
                       >
                         {kindStyle.label}
                       </span>
-                      <span className="truncate font-mono text-[11px] font-medium text-[#1B241E] group-hover:text-[#1E4D36]">
+                      <span className="truncate font-mono text-[11px] font-medium text-ink group-hover:text-pine">
                         {span.name}
                       </span>
                       {span.cache_hit && (
-                        <span className="shrink-0 rounded bg-[#EFF4F0] px-1 py-0.2 font-mono text-[9px] font-medium text-[#1E4D36]">
+                        <span className="shrink-0 rounded bg-mint px-1 py-0.2 font-mono text-[9px] font-medium text-pine">
                           CACHE
                         </span>
                       )}
                       {span.error_code && (
-                        <span className="shrink-0 rounded bg-[#FEF3F2] px-1 py-0.2 font-mono text-[9px] font-medium text-[#B42318]">
+                        <span className="shrink-0 rounded bg-danger-soft px-1 py-0.2 font-mono text-[9px] font-medium text-danger">
                           {span.error_code}
                         </span>
                       )}
@@ -448,12 +448,12 @@ export function AgentTraceInspector({
                       {spanUsage && spanUsage.total_tokens > 0 && (
                         <span
                           title={formatStepUsageTitle(spanUsage)}
-                          className="rounded-full bg-[#EFF4F0] px-1.5 py-0.5 text-[9.5px] font-medium text-[#1E4D36]"
+                          className="rounded-full bg-mint px-1.5 py-0.5 text-[9.5px] font-medium text-pine"
                         >
                           {formatTokenCount(spanUsage.total_tokens)} tok
                         </span>
                       )}
-                      <span className="text-[10.5px] text-[#8C968E]">
+                      <span className="text-[10.5px] text-caption">
                         {span.duration_ms}ms
                       </span>
                     </div>
@@ -461,15 +461,15 @@ export function AgentTraceInspector({
 
                   {/* Proportional Waterfall Timeline Track */}
                   <div className="mt-1.5 flex items-center gap-2">
-                    <div className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-[#ECE9E1]">
+                    <div className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-line">
                       <div
                         className={`absolute top-0 bottom-0 rounded-full ${
                           span.status === "degraded"
-                            ? "bg-[#C2781F]"
+                            ? "bg-caution"
                             : span.status === "error"
-                              ? "bg-[#B42318]"
+                              ? "bg-danger"
                               : span.status === "skipped"
-                                ? "bg-[#C5C0B4]"
+                                ? "bg-frame"
                                 : kindStyle.bar
                         }`}
                         style={{
@@ -478,18 +478,18 @@ export function AgentTraceInspector({
                         }}
                       />
                     </div>
-                    <span className="w-12 shrink-0 text-right font-mono text-[9.5px] text-[#8C968E] tabular-nums">
+                    <span className="w-12 shrink-0 text-right font-mono text-[9.5px] text-caption tabular-nums">
                       +{span.start_offset_ms}ms
                     </span>
                   </div>
                 </button>
 
                 {expanded && (
-                  <div className="mt-2 space-y-2 rounded-xl border border-[#EAE7DF] bg-white p-2.5 text-[11px]">
-                    <p className="leading-relaxed break-words text-[#424E45]">
+                  <div className="mt-2 space-y-2 rounded-xl border border-line bg-surface p-2.5 text-[11px]">
+                    <p className="leading-relaxed break-words text-body">
                       {span.detail}
                     </p>
-                    <div className="flex flex-wrap gap-x-3 gap-y-1 border-t border-[#F2EFE8] pt-1.5 font-mono text-[10px] text-[#8C968E]">
+                    <div className="flex flex-wrap gap-x-3 gap-y-1 border-t border-muted pt-1.5 font-mono text-[10px] text-caption">
                       <span>span: {span.span_id}</span>
                       {span.parent_span_id && (
                         <span>parent: {span.parent_span_id}</span>
@@ -503,21 +503,21 @@ export function AgentTraceInspector({
                     {hasIo && (
                       <div className="grid gap-2 pt-1 sm:grid-cols-2">
                         {span.input !== undefined && (
-                          <div className="min-w-0 rounded-lg border border-[#EFECE6] bg-[#FAF9F6] p-2">
-                            <div className="mb-1 font-mono text-[9.5px] font-semibold uppercase tracking-wide text-[#8C968E]">
+                          <div className="min-w-0 rounded-lg border border-rule bg-canvas p-2">
+                            <div className="mb-1 font-mono text-[9.5px] font-semibold uppercase tracking-wide text-caption">
                               Input
                             </div>
-                            <pre className="subtle-scroll max-h-40 overflow-auto font-mono text-[10px] leading-relaxed whitespace-pre-wrap break-all text-[#2D3830]">
+                            <pre className="subtle-scroll max-h-40 overflow-auto font-mono text-[10px] leading-relaxed whitespace-pre-wrap break-all text-body">
                               {formatJsonPreview(span.input)}
                             </pre>
                           </div>
                         )}
                         {span.output !== undefined && (
-                          <div className="min-w-0 rounded-lg border border-[#EFECE6] bg-[#FAF9F6] p-2">
-                            <div className="mb-1 font-mono text-[9.5px] font-semibold uppercase tracking-wide text-[#8C968E]">
+                          <div className="min-w-0 rounded-lg border border-rule bg-canvas p-2">
+                            <div className="mb-1 font-mono text-[9.5px] font-semibold uppercase tracking-wide text-caption">
                               Output
                             </div>
-                            <pre className="subtle-scroll max-h-40 overflow-auto font-mono text-[10px] leading-relaxed whitespace-pre-wrap break-all text-[#2D3830]">
+                            <pre className="subtle-scroll max-h-40 overflow-auto font-mono text-[10px] leading-relaxed whitespace-pre-wrap break-all text-body">
                               {formatJsonPreview(span.output)}
                             </pre>
                           </div>
@@ -544,7 +544,7 @@ function LegacyPipelineSteps({
 }) {
   return (
     <div
-      className={`divide-y divide-[#EFECE6] rounded-2xl border border-[#EFECE6] bg-[#FAF9F6] ${
+      className={`divide-y divide-rule rounded-2xl border border-rule bg-canvas ${
         compact ? "px-3" : "px-4"
       }`}
     >
@@ -559,17 +559,17 @@ function LegacyPipelineSteps({
             <span
               className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${
                 step.status === "ok"
-                  ? "bg-[#1E4D36]"
+                  ? "bg-pine"
                   : step.status === "degraded"
-                    ? "bg-[#9A5B13]"
-                    : "bg-[#C5C0B4]"
+                    ? "bg-caution"
+                    : "bg-frame"
               }`}
             />
             <div className="min-w-0">
-              <div className="font-mono font-medium text-[#1B241E]">
+              <div className="font-mono font-medium text-ink">
                 {step.step}
               </div>
-              <div className="mt-0.5 break-words text-[#5B675E]">
+              <div className="mt-0.5 break-words text-secondary">
                 {step.detail}
               </div>
             </div>
@@ -578,14 +578,14 @@ function LegacyPipelineSteps({
             <span
               className={`${
                 compact ? "text-[10.5px]" : "text-[11px]"
-              } text-[#8C968E]`}
+              } text-caption`}
             >
               {step.duration_ms}ms
             </span>
             {step.usage && step.usage.total_tokens > 0 && (
               <span
                 title={formatStepUsageTitle(step.usage)}
-                className="rounded-full bg-[#EFF4F0] px-1.5 py-0.5 text-[9.5px] font-medium text-[#1E4D36]"
+                className="rounded-full bg-mint px-1.5 py-0.5 text-[9.5px] font-medium text-pine"
               >
                 {formatTokenCount(step.usage.total_tokens)} tok
               </span>
@@ -645,7 +645,7 @@ export function PipelineTraceList({
         <div
           className={`${
             compact ? "mb-2 text-[11px]" : "mb-2.5 text-xs"
-          } font-medium text-[#8C968E]`}
+          } font-medium text-caption`}
         >
           {heading}
         </div>
@@ -667,19 +667,19 @@ export function LiveAgentActivityPanel({
 }) {
   return (
     <div className="space-y-2.5" aria-label="实时 Agent 执行流">
-      <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-[#5B675E]">
+      <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-secondary">
         {stream.traceId && (
-          <span className="rounded-full bg-[#EFF4F0] px-2 py-0.5 font-medium text-[#1E4D36]">
+          <span className="rounded-full bg-mint px-2 py-0.5 font-medium text-pine">
             {stream.traceId}
           </span>
         )}
         {stream.activeRound > 0 && (
-          <span className="rounded-full bg-[#F4F3EE] px-2 py-0.5">
+          <span className="rounded-full bg-muted px-2 py-0.5">
             Round {stream.activeRound}
           </span>
         )}
         {stream.profile && (
-          <span className="rounded-full bg-[#F4F3EE] px-2 py-0.5">
+          <span className="rounded-full bg-muted px-2 py-0.5">
             profile:{stream.profile}
           </span>
         )}
@@ -696,30 +696,30 @@ export function LiveAgentActivityPanel({
                   compact ? "px-2.5 py-1.5 text-[11px]" : "px-3 py-2 text-xs"
                 } ${
                   isRunning
-                    ? "border-[#1E4D36]/30 bg-[#EFF4F0]/70 text-[#1E4D36]"
+                    ? "border-pine/30 bg-mint/70 text-pine"
                     : item.status === "degraded" || item.status === "error"
-                      ? "border-[#E8D5B5] bg-[#FFFAEB] text-[#7A4A10]"
-                      : "border-[#EFECE6] bg-[#FAF9F6] text-[#2D3830]"
+                      ? "border-caution-line bg-caution-soft text-caution"
+                      : "border-rule bg-canvas text-body"
                 }`}
               >
                 <div className="flex min-w-0 items-start gap-2">
                   {isRunning ? (
-                    <Loader2 className="mt-0.5 h-3.5 w-3.5 shrink-0 animate-spin text-[#1E4D36]" />
+                    <Loader2 className="mt-0.5 h-3.5 w-3.5 shrink-0 animate-spin text-pine" />
                   ) : item.kind === "verifier" || item.kind === "repair" ? (
-                    <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#9A5B13]" />
+                    <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-caution" />
                   ) : (
-                    <Wrench className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#1E4D36]" />
+                    <Wrench className="mt-0.5 h-3.5 w-3.5 shrink-0 text-pine" />
                   )}
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5 font-mono font-medium">
                       <span>{item.title}</span>
                       {item.cacheHit && (
-                        <span className="rounded bg-white/80 px-1 py-0.2 text-[9px] text-[#1E4D36]">
+                        <span className="rounded bg-surface/80 px-1 py-0.2 text-[9px] text-pine">
                           CACHE
                         </span>
                       )}
                       {item.errorCode && (
-                        <span className="rounded bg-[#FEF3F2] px-1 py-0.2 text-[9px] text-[#B42318]">
+                        <span className="rounded bg-danger-soft px-1 py-0.2 text-[9px] text-danger">
                           {item.errorCode}
                         </span>
                       )}
@@ -743,11 +743,11 @@ export function LiveAgentActivityPanel({
       )}
 
       {stream.thoughtText.trim() && (
-        <div className="rounded-xl border border-[#EFECE6] bg-[#FAF9F6] px-3 py-2">
-          <div className="mb-1 font-mono text-[10px] font-medium text-[#8C968E]">
+        <div className="rounded-xl border border-rule bg-canvas px-3 py-2">
+          <div className="mb-1 font-mono text-[10px] font-medium text-caption">
             实时推理流 (thought_delta)
           </div>
-          <p className="subtle-scroll max-h-24 overflow-y-auto text-[11px] leading-relaxed whitespace-pre-wrap text-[#5B675E]">
+          <p className="subtle-scroll max-h-24 overflow-y-auto text-[11px] leading-relaxed whitespace-pre-wrap text-secondary">
             {stream.thoughtText}
           </p>
         </div>

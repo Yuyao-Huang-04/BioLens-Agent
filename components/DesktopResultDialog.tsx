@@ -6,7 +6,6 @@ import {
   ChevronDown,
   ChevronUp,
   ImagePlus,
-  Leaf,
   Loader2,
   MessageSquareText,
   RotateCcw,
@@ -44,6 +43,7 @@ import {
   LiveAgentActivityPanel,
   PipelineTraceList,
 } from "./ReasoningTraceView";
+import { SpecimenLens, SpeciesList } from "./SpecimenLens";
 import { SafeImage } from "./SafeImage";
 import { ThinkingDuration } from "./ThinkingDuration";
 
@@ -207,7 +207,7 @@ export function DesktopResultDialog({
       ? "待补拍确认物种"
       : result?.status === "not_organism"
         ? "非生物主体提示"
-        : (result?.identification?.common_name ?? "辨识报告与专家对话");
+        : (result?.identification?.common_name ?? "识别报告与专家对话");
 
   const showChatSection =
     !isIdentifying &&
@@ -234,15 +234,15 @@ export function DesktopResultDialog({
   };
 
   return (
-    <section className="flex h-full min-h-0 flex-col overflow-hidden rounded-3xl border border-[#E8E6DF] bg-white">
+    <section className="flex h-full min-h-0 flex-col overflow-hidden rounded-3xl border border-line bg-surface">
       {/* Fixed Dialog Header */}
-      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#EFECE6] px-6 py-3.5">
+      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-rule px-6 py-3.5">
         <div className="flex min-w-0 items-center gap-2.5">
-          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#EFF4F0] text-[#1E4D36]">
-            <MessageSquareText className="h-3.5 w-3.5" strokeWidth={1.8} />
+          <div className="section-icon">
+            <MessageSquareText className="h-[18px] w-[18px]" strokeWidth={1.8} />
           </div>
           <div className="min-w-0">
-            <h2 className="font-editorial truncate text-base font-semibold text-[#1B241E]">
+            <h2 className="truncate text-[17px] font-semibold text-ink">
               {titleText}
             </h2>
           </div>
@@ -255,14 +255,14 @@ export function DesktopResultDialog({
                 ? `本报告由 ${displayReportModel} 生成；下方追问将使用顶栏当前模型（${modelName}）`
                 : undefined
             }
-            className="font-mono text-[11px] text-[#8C968E]"
+            className="font-mono text-[11px] text-caption"
           >
             {isIdentifying ? `${modelName} 推理中...` : displayReportModel}
           </span>
           {displayReportThinking && (
             <span
               title={`思考深度：${THINKING_LEVEL_META[displayReportThinking].label} (${displayReportThinking})`}
-              className="hidden rounded-full bg-[#EFF4F0] px-2 py-0.5 font-mono text-[10px] font-medium text-[#1E4D36] sm:inline-flex"
+              className="hidden rounded-full bg-mint px-2 py-0.5 font-mono text-[10px] font-medium text-pine sm:inline-flex"
             >
               {THINKING_LEVEL_META[displayReportThinking].label}
             </span>
@@ -271,7 +271,7 @@ export function DesktopResultDialog({
             <button
               type="button"
               onClick={onCancelIdentify}
-              className="inline-flex h-7 items-center gap-1 rounded-full border border-[#E2DFD7] bg-[#FAF9F6] px-2.5 text-[11px] font-medium text-[#5B675E] transition hover:border-[#B42318]/40 hover:bg-[#FEF3F2] hover:text-[#B42318]"
+              className="inline-flex h-7 items-center gap-1 rounded-full border border-edge bg-canvas px-2.5 text-[11px] font-medium text-secondary transition hover:border-danger/40 hover:bg-danger-soft hover:text-danger"
             >
               <X className="h-3 w-3" strokeWidth={1.8} />
               <span>取消识别</span>
@@ -282,7 +282,7 @@ export function DesktopResultDialog({
               type="button"
               onClick={onReturn ?? onNewSession}
               title={onReturn ? "返回查看词条前的生物识别页面" : "清空当前上下文，开始下一次识别"}
-              className="inline-flex h-7 items-center gap-1 rounded-full border border-[#E2DFD7] bg-[#FAF9F6] px-2.5 text-[11px] font-medium text-[#5B675E] transition hover:border-[#1E4D36]/40 hover:bg-[#EFF4F0] hover:text-[#1E4D36]"
+              className="control control-secondary control-small"
             >
               {onReturn ? <ArrowLeft className="h-3 w-3" strokeWidth={1.8} /> : <RotateCcw className="h-3 w-3" strokeWidth={1.8} />}
               <span>{onReturn ? "返回" : "新建识别"}</span>
@@ -306,13 +306,13 @@ export function DesktopResultDialog({
             </div>
           ) : (
             <div className="flex h-full min-h-[260px] flex-col items-center justify-center text-center">
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#EFF4F0] text-[#1E4D36]">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-mint text-pine">
                 <Loader2 className="h-5 w-5 animate-spin" strokeWidth={1.8} />
               </div>
-              <p className="font-editorial mt-4 text-lg font-semibold text-[#1B241E]">
+              <p className="font-editorial mt-4 text-lg font-semibold text-ink">
                 正在生成标本辨识报告
               </p>
-              <p className="mt-1.5 max-w-sm text-xs leading-relaxed text-[#8C968E]">
+              <p className="mt-1.5 max-w-sm text-xs leading-relaxed text-caption">
                 {liveIdentifyStream?.tools.some((t) => t.status === "running")
                   ? `正在并发核验工具：${liveIdentifyStream.tools
                       .filter((t) => t.status === "running")
@@ -324,7 +324,7 @@ export function DesktopResultDialog({
                 <button
                   type="button"
                   onClick={onCancelIdentify}
-                  className="mt-4 inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[#E2DFD7] bg-[#FAF9F6] px-4 text-xs font-medium text-[#5B675E] transition hover:border-[#B42318]/40 hover:bg-[#FEF3F2] hover:text-[#B42318]"
+                  className="mt-4 inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-edge bg-canvas px-4 text-xs font-medium text-secondary transition hover:border-danger/40 hover:bg-danger-soft hover:text-danger"
                 >
                   <X className="h-3.5 w-3.5" strokeWidth={1.8} />
                   <span>取消识别</span>
@@ -333,16 +333,15 @@ export function DesktopResultDialog({
             </div>
           )
         ) : !result && !errorMessage && messages.length === 0 ? (
-          <div className="flex h-full min-h-[260px] flex-col items-center justify-center text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#EFF4F0] text-[#1E4D36]">
-              <Leaf className="h-5 w-5" strokeWidth={1.6} />
-            </div>
-            <h3 className="font-editorial mt-4 text-xl font-semibold text-[#1B241E]">
-              等待识别自然生物影像
-            </h3>
-            <p className="mt-2 max-w-md text-xs leading-relaxed text-[#5B675E]">
-              在左侧上传或拖入 1~3 张生物照片开始识别；报告会展示在此窗口内，您可以在正文下方或聊天框传图继续向博物专家提问。
+          <div className="discovery">
+            <SpecimenLens preview={userPreviewUrl} />
+            <h3>{userPreviewUrl ? "样本已就绪" : "探索身边的自然"}</h3>
+            <p>
+              {userPreviewUrl
+                ? "点击「开始智能识别」，查看物种信息与鉴别依据。"
+                : "上传照片生成物种报告，或直接向博物专家提问。"}
             </p>
+            <SpeciesList />
           </div>
         ) : (
           <div className="space-y-6">
@@ -365,13 +364,13 @@ export function DesktopResultDialog({
             )}
 
             {showChatSection && (
-              <div className="border-t border-[#EFECE6] pt-5">
+              <div className="border-t border-rule pt-5">
                 <div className="mb-3 flex items-center justify-between gap-2">
-                  <span className="font-editorial text-sm font-semibold text-[#1B241E]">
+                  <span className="font-editorial text-sm font-semibold text-ink">
                     继续向博物专家追问
                   </span>
                   {result?.identification && (
-                    <span className="text-[11px] text-[#8C968E]">
+                    <span className="text-[11px] text-caption">
                       已绑定档案：{result.identification.common_name}
                     </span>
                   )}
@@ -394,8 +393,8 @@ export function DesktopResultDialog({
                         <div
                           className={`min-w-0 max-w-[88%] rounded-2xl px-4 py-3 text-sm ${
                             isUser
-                              ? "bg-[#1E4D36] text-white"
-                              : "bg-[#F6F5F0] text-[#1B241E]"
+                              ? "bg-action text-on-action"
+                              : "bg-canvas text-ink"
                           }`}
                         >
                           {isUser ? (
@@ -426,7 +425,7 @@ export function DesktopResultDialog({
                             <>
                               {msg.active_skills &&
                                 msg.active_skills.length > 0 && (
-                                  <div className="mb-1.5 text-[10.5px] text-[#8C968E]">
+                                  <div className="mb-1.5 text-[10.5px] text-caption">
                                     已加载技能：
                                     {msg.active_skills
                                       .map((s) => s.title)
@@ -436,7 +435,7 @@ export function DesktopResultDialog({
                               {(msg.thinking_summary ||
                                 (msg.pipeline_trace &&
                                   msg.pipeline_trace.length > 0)) && (
-                                <div className="mb-2 border-b border-[#E5E2D9] pb-1.5">
+                                <div className="mb-2 border-b border-edge pb-1.5">
                                   <button
                                     type="button"
                                     onClick={() =>
@@ -445,7 +444,7 @@ export function DesktopResultDialog({
                                         [msgKey]: !prev[msgKey],
                                       }))
                                     }
-                                    className="inline-flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-[#5B675E] hover:text-[#1E4D36]"
+                                    className="inline-flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-secondary hover:text-pine"
                                   >
                                     <span>
                                       {msg.thinking_summary &&
@@ -470,7 +469,7 @@ export function DesktopResultDialog({
                                   {thoughtOpen && (
                                     <div className="mt-2 space-y-2.5">
                                       {msg.thinking_summary && (
-                                        <p className="text-[11.5px] leading-relaxed whitespace-pre-wrap text-[#5B675E]">
+                                        <p className="text-[11.5px] leading-relaxed whitespace-pre-wrap text-secondary">
                                           {msg.thinking_summary}
                                         </p>
                                       )}
@@ -506,19 +505,19 @@ export function DesktopResultDialog({
                       (liveStream.timeline.length > 0 ||
                         liveStream.thoughtText.trim() ||
                         liveStream.answerPreview.trim()) ? (
-                        <div className="max-w-[88%] space-y-2.5 rounded-2xl bg-[#F6F5F0] px-4 py-3 text-sm text-[#1B241E]">
+                        <div className="max-w-[88%] space-y-2.5 rounded-2xl bg-canvas px-4 py-3 text-sm text-ink">
                           <LiveAgentActivityPanel stream={liveStream} compact />
                           {liveStream.answerPreview.trim() && (
-                            <div className="border-t border-[#E5E2D9] pt-2">
+                            <div className="border-t border-edge pt-2">
                               <MarkdownView
                                 content={cleanLatexNotation(liveStream.answerPreview)}
                               />
-                              <span className="mt-1 inline-block h-3.5 w-1.5 animate-pulse bg-[#1E4D36]/70" />
+                              <span className="mt-1 inline-block h-3.5 w-1.5 animate-pulse bg-pine/70" />
                             </div>
                           )}
                         </div>
                       ) : (
-                        <div className="inline-flex items-center gap-2 rounded-full bg-[#EFF4F0] px-3.5 py-2 text-xs text-[#1E4D36]">
+                        <div className="inline-flex items-center gap-2 rounded-full bg-mint px-3.5 py-2 text-xs text-pine">
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
                           <span>正在思考中...</span>
                         </div>
@@ -533,9 +532,9 @@ export function DesktopResultDialog({
       </div>
 
       {/* Pinned Bottom Composer */}
-      <div className="shrink-0 border-t border-[#EFECE6] bg-[#FAF9F6] px-5 py-3">
+      <div className="shrink-0 px-5 py-4">
         {chatError && (
-          <div className="mb-2.5 flex items-center justify-between gap-3 rounded-2xl border border-[#F2C6C2] bg-[#FEF3F2] px-3.5 py-2.5 text-xs text-[#7A1B14]">
+          <div className="mb-2.5 flex items-center justify-between gap-3 rounded-2xl border border-danger-line bg-danger-soft px-3.5 py-2.5 text-xs text-danger-ink">
             <span className="min-w-0 flex-1 leading-relaxed">
               {chatError}
             </span>
@@ -543,7 +542,7 @@ export function DesktopResultDialog({
               <button
                 type="button"
                 onClick={retryLastQuestion}
-                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#B42318] px-3 py-1 text-[11px] font-medium text-white transition hover:bg-[#911C13]"
+                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-danger-solid px-3 py-1 text-[11px] font-medium text-white transition hover:bg-danger-hover"
               >
                 <RotateCcw className="h-3 w-3" strokeWidth={1.9} />
                 <span>重试</span>
@@ -564,12 +563,12 @@ export function DesktopResultDialog({
         />
 
         {(pendingPhotos.length > 0 || isProcessingPhotos) && (
-          <div className="mb-2.5 flex items-center justify-between gap-3 rounded-2xl border border-[#E8E6DF] bg-white px-3 py-2">
+          <div className="mb-2.5 flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface px-3 py-2">
             <div className="flex items-center gap-2 overflow-x-auto">
               {pendingPhotos.map((photo, idx) => (
                 <div
                   key={photo.id}
-                  className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-[#E8E6DF] bg-[#F4F3EE]"
+                  className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-line bg-muted"
                 >
                   <SafeImage
                     src={photo.previewUrl}
@@ -581,24 +580,24 @@ export function DesktopResultDialog({
                     disabled={isSending}
                     onClick={() => removeChatPhoto(photo.id)}
                     aria-label={`移除照片 ${idx + 1}`}
-                    className="absolute top-0.5 right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-black/65 text-white transition hover:bg-[#B42318]"
+                    className="absolute top-0.5 right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-black/65 text-white transition hover:bg-danger-solid"
                   >
                     <X className="h-2.5 w-2.5" strokeWidth={2.2} />
                   </button>
                 </div>
               ))}
               {isProcessingPhotos && (
-                <div className="flex h-12 items-center gap-1.5 px-2 text-xs text-[#1E4D36]">
+                <div className="flex h-12 items-center gap-1.5 px-2 text-xs text-pine">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   <span>正在处理图片...</span>
                 </div>
               )}
             </div>
             <div className="shrink-0 text-right">
-              <div className="font-mono text-[10.5px] text-[#5B675E]">
+              <div className="font-mono text-[10.5px] text-secondary">
                 {pendingPhotos.length}/{MAX_IMAGES}
               </div>
-              <div className="text-[10.5px] text-[#8C968E]">
+              <div className="text-[10.5px] text-caption">
                 不读取拍摄时间与位置信息
               </div>
             </div>
@@ -610,7 +609,7 @@ export function DesktopResultDialog({
             e.preventDefault();
             void sendQuestion(input);
           }}
-          className="flex items-center gap-2 rounded-full border border-[#E2DFD7] bg-white p-1.5 pl-2.5 has-[input:focus]:border-[#1E4D36]"
+          className="chat-composer"
         >
           <button
             type="button"
@@ -623,9 +622,9 @@ export function DesktopResultDialog({
             onClick={() => fileInputRef.current?.click()}
             title="上传照片（不读取时间与位置）"
             aria-label="上传照片（不读取时间与位置）"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#5B675E] transition hover:bg-[#EFF4F0] hover:text-[#1E4D36] disabled:cursor-not-allowed disabled:opacity-40"
+            className="control attach-photo"
           >
-            <ImagePlus className="h-4 w-4" strokeWidth={1.8} />
+            <ImagePlus size={18} strokeWidth={1.8} />
           </button>
           <input
             type="text"
@@ -633,8 +632,8 @@ export function DesktopResultDialog({
             disabled={isSending || isIdentifying}
             onChange={(e) => setInput(e.target.value)}
             onPaste={handleInputPaste}
-            placeholder="输入你的问题或上传照片给BioLens，即可获取进一步的回答"
-            className="min-h-[38px] flex-1 bg-transparent text-sm text-[#1B241E] placeholder:text-[#8C968E] focus:outline-none disabled:opacity-50"
+            placeholder="向 BioLens 提问，或补充照片…"
+            className="min-h-[38px] min-w-0 flex-1 bg-transparent text-sm text-ink placeholder:text-caption focus:outline-none disabled:opacity-50"
           />
           <ContextWindowRing
             usage={liveUsage}
@@ -651,7 +650,7 @@ export function DesktopResultDialog({
               onClick={cancelSending}
               title="停止回答"
               aria-label="停止回答"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#B42318] text-white transition hover:bg-[#911C13]"
+              className="control send-message bg-danger-solid text-white hover:bg-danger-hover"
             >
               <Square className="h-3.5 w-3.5 fill-current" strokeWidth={2} />
             </button>
@@ -664,9 +663,9 @@ export function DesktopResultDialog({
                 (!input.trim() && pendingPhotos.length === 0)
               }
               aria-label="发送"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#1E4D36] text-white transition hover:bg-[#163B29] disabled:bg-[#1E4D36]/30"
+              className="control control-primary send-message"
             >
-              <ArrowUp className="h-4 w-4" strokeWidth={2} />
+              <ArrowUp size={19} strokeWidth={2.25} />
             </button>
           )}
         </form>

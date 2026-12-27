@@ -45,7 +45,7 @@ function TagRow({ tags }: { tags: PlantTag[] }) {
         <span
           key={`${tag.label}-${index}`}
           title={`${tag.label}：${tag.detail || tag.value}`}
-          className="inline-flex w-fit shrink-0 items-baseline whitespace-nowrap rounded-full border border-[#E5E9DE] bg-[#F1F4EB] px-2.5 py-1.5 leading-relaxed text-[#53634A]"
+          className="inline-flex w-fit shrink-0 items-baseline whitespace-nowrap rounded-full border border-moss-line bg-moss-soft px-2.5 py-1.5 leading-relaxed text-moss"
         >
           <span className="font-medium">{tag.label}：</span>
           <span>{tag.value}</span>

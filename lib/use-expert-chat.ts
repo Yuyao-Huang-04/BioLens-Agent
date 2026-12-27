@@ -141,7 +141,16 @@ export async function runExpertChatTurn(params: {
           ? {
               status: result.status,
               reply_markdown: result.reply_markdown,
-              identification: result.identification,
+              // Keep display-only Commons previews out of follow-up requests.
+              identification: result.identification && {
+                ...result.identification,
+                verification: {
+                  ...result.identification.verification,
+                  reference_images: result.identification.verification.reference_images?.map(
+                    image => ({ ...image, preview_data_url: undefined }),
+                  ),
+                },
+              },
               context,
               images:
                 specimenImages && specimenImages.length > 0

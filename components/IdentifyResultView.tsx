@@ -22,7 +22,7 @@ import type { AgentIdentifyResponse, FieldGuideEntry } from "@/lib/schema";
 import { resolveModelSpec } from "@/lib/model-spec";
 import { getReferenceImages } from "@/lib/reference-images";
 import { MarkdownView } from "./MarkdownView";
-import { SafeImage } from "./SafeImage";
+import { GuideCover } from "./SafeImage";
 import { TaxonomyDisclosure } from "./TaxonomyDisclosure";
 import { ReferencePhotoStack } from "./ReferencePhotoStack";
 import { PlantAppearance, PlantProfileBody, PlantProfileTags, ProfileBody } from "./PlantProfileContent";
@@ -59,15 +59,15 @@ type IdentifyResultViewProps = {
 function ConfidenceText({ percentage }: { percentage: number }) {
   const valueColor =
     percentage >= 75
-      ? "text-[#1E4D36]"
+      ? "text-pine"
       : percentage >= 50
-        ? "text-[#9A5B13]"
-        : "text-[#B42318]";
+        ? "text-caution"
+        : "text-danger";
 
   return (
     <div
       aria-label={`识别置信度 ${percentage}%`}
-      className="inline-flex shrink-0 items-baseline gap-1 text-xs text-[#8C968E]"
+      className="inline-flex shrink-0 items-baseline gap-1 text-xs text-caption"
     >
       <span>置信度</span>
       <span className={`text-[13px] font-semibold tracking-tight tabular-nums ${valueColor}`}>
@@ -88,7 +88,7 @@ export function IdentifyingProgressCard({
 
   return (
     <div
-      className={`rounded-3xl border border-[#E8E6DF] bg-white ${
+      className={`rounded-3xl border border-line bg-surface ${
         compact ? "flex min-h-0 flex-1 flex-col overflow-hidden p-5" : "p-6 sm:p-8"
       }`}
     >
@@ -108,7 +108,7 @@ export function StreamingIdentifyMonograph({
 }) {
   const outerClass = frameless
     ? "bg-transparent"
-    : "overflow-hidden rounded-3xl border border-[#E8E6DF] bg-white px-5 py-5 sm:px-7 sm:py-6";
+    : "overflow-hidden rounded-3xl border border-line bg-surface px-5 py-5 sm:px-7 sm:py-6";
   const confidencePct =
     typeof preview.confidence === "number"
       ? Math.round(preview.confidence * 100)
@@ -116,25 +116,25 @@ export function StreamingIdentifyMonograph({
 
   return (
     <article className={outerClass} aria-label="流式识别报告正文">
-      <div className="mb-4 flex items-center gap-2 text-xs font-medium text-[#1E4D36]">
+      <div className="mb-4 flex items-center gap-2 text-xs font-medium text-pine">
         <span className="relative flex h-2 w-2">
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#1E4D36] opacity-60" />
-          <span className="relative inline-flex h-2 w-2 rounded-full bg-[#1E4D36]" />
+          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-pine opacity-60" />
+          <span className="relative inline-flex h-2 w-2 rounded-full bg-pine" />
         </span>
         <span>正在流式生成标本正文…</span>
       </div>
 
       {(preview.commonName || preview.scientificName || preview.tags.length > 0) && (
-        <div className="border-b border-[#EFECE6] pb-4">
+        <div className="border-b border-rule pb-4">
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0 flex-1">
               {preview.commonName && (
-                <h2 className="font-editorial text-2xl font-semibold tracking-tight text-[#1B241E] sm:text-[28px]">
+                <h2 className="font-editorial text-2xl font-semibold tracking-tight text-ink sm:text-[28px]">
                   {preview.commonName}
                 </h2>
               )}
               {preview.scientificName && (
-                <p className="mt-1 font-serif text-sm italic text-[#5B675E]">
+                <p className="mt-1 font-serif text-sm italic text-secondary">
                   {preview.scientificName}
                 </p>
               )}
@@ -145,11 +145,11 @@ export function StreamingIdentifyMonograph({
           </div>
 
           {preview.tags.length > 0 && (
-            <div className="mt-3.5 grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs text-[#2D3830]">
+            <div className="mt-3.5 grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs text-body">
               {preview.tags.map((tag) => (
                 <div key={tag.label} className="truncate">
-                  <span className="text-[#8C968E]">{tag.label}：</span>
-                  <span className="font-medium text-[#1B241E]">{tag.value}</span>
+                  <span className="text-caption">{tag.label}：</span>
+                  <span className="font-medium text-ink">{tag.value}</span>
                 </div>
               ))}
             </div>
@@ -158,10 +158,10 @@ export function StreamingIdentifyMonograph({
       )}
 
       {preview.appearance && (
-        <p className="font-editorial mt-4 text-[15px] leading-[1.9] text-[#53604D] sm:text-base">
+        <p className="font-editorial mt-4 text-[15px] leading-[1.9] text-secondary sm:text-base">
           {preview.appearance}
           {preview.sections.length === 0 && !preview.funFact && (
-            <span className="ml-0.5 inline-block h-4 w-1.5 animate-pulse bg-[#1E4D36]/70 align-middle" />
+            <span className="ml-0.5 inline-block h-4 w-1.5 animate-pulse bg-pine/70 align-middle" />
           )}
         </p>
       )}
@@ -173,19 +173,19 @@ export function StreamingIdentifyMonograph({
               idx === preview.sections.length - 1 && !preview.funFact;
             return (
               <section key={`${section.title}-${idx}`} className="space-y-2">
-                <h3 className="font-editorial text-[15px] font-semibold text-[#1B241E]">
+                <h3 className="font-editorial text-[15px] font-semibold text-ink">
                   {section.title}
                 </h3>
                 {section.paragraph && (
-                  <p className="text-[14px] leading-[1.8] text-[#2D3830]">
+                  <p className="text-[14px] leading-[1.8] text-body">
                     {section.paragraph}
                     {isLastSection && section.points.length === 0 && (
-                      <span className="ml-0.5 inline-block h-3.5 w-1.5 animate-pulse bg-[#1E4D36]/70 align-middle" />
+                      <span className="ml-0.5 inline-block h-3.5 w-1.5 animate-pulse bg-pine/70 align-middle" />
                     )}
                   </p>
                 )}
                 {section.points.length > 0 && (
-                  <ul className="space-y-1.5 text-[14px] leading-[1.75] text-[#2D3830]">
+                  <ul className="space-y-1.5 text-[14px] leading-[1.75] text-body">
                     {section.points.map((point, pointIdx) => {
                       const isTrailingPoint =
                         isLastSection && pointIdx === section.points.length - 1;
@@ -194,11 +194,11 @@ export function StreamingIdentifyMonograph({
                           key={pointIdx}
                           className="flex items-start gap-2.5"
                         >
-                          <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#1E4D36]/60" />
+                          <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-pine/60" />
                           <span className="min-w-0 flex-1">
                             {point}
                             {isTrailingPoint && (
-                              <span className="ml-0.5 inline-block h-3.5 w-1.5 animate-pulse bg-[#1E4D36]/70 align-middle" />
+                              <span className="ml-0.5 inline-block h-3.5 w-1.5 animate-pulse bg-pine/70 align-middle" />
                             )}
                           </span>
                         </li>
@@ -211,13 +211,13 @@ export function StreamingIdentifyMonograph({
           })}
 
           {preview.funFact && (
-            <div className="rounded-2xl border border-[#EFECE6] bg-[#FAF9F6] p-4">
-              <div className="mb-1.5 text-xs font-semibold text-[#1E4D36]">
+            <div className="rounded-2xl border border-rule bg-canvas p-4">
+              <div className="mb-1.5 text-xs font-semibold text-pine">
                 小趣闻
               </div>
-              <p className="text-[13.5px] leading-[1.8] text-[#2D3830]">
+              <p className="text-[13.5px] leading-[1.8] text-body">
                 {preview.funFact}
-                <span className="ml-0.5 inline-block h-3.5 w-1.5 animate-pulse bg-[#1E4D36]/70 align-middle" />
+                <span className="ml-0.5 inline-block h-3.5 w-1.5 animate-pulse bg-pine/70 align-middle" />
               </p>
             </div>
           )}
@@ -225,17 +225,17 @@ export function StreamingIdentifyMonograph({
       ) : preview.replyMarkdown ? (
         <div className="mt-4">
           <MarkdownView content={preview.replyMarkdown} />
-          <span className="mt-1 inline-block h-3.5 w-1.5 animate-pulse bg-[#1E4D36]/70" />
+          <span className="mt-1 inline-block h-3.5 w-1.5 animate-pulse bg-pine/70" />
         </div>
       ) : null}
 
       {preview.clarificationQuestions.length > 0 && (
-        <div className="mt-4 rounded-2xl border border-[#E8D5B5] bg-[#FFFAEB] p-4">
-          <div className="flex items-center gap-2 text-xs font-semibold text-[#9A5B13]">
+        <div className="mt-4 rounded-2xl border border-caution-line bg-caution-soft p-4">
+          <div className="flex items-center gap-2 text-xs font-semibold text-caution">
             <Camera className="h-4 w-4" strokeWidth={1.7} />
             <span>建议补充以下细节</span>
           </div>
-          <ol className="mt-2 list-decimal space-y-1 pl-4 text-xs leading-relaxed text-[#5C3A10]">
+          <ol className="mt-2 list-decimal space-y-1 pl-4 text-xs leading-relaxed text-caution-ink">
             {preview.clarificationQuestions.map((question, idx) => (
               <li key={idx}>{question}</li>
             ))}
@@ -294,23 +294,23 @@ export function IdentifyResultView({
 
   if (errorMessage) {
     return (
-      <div className="rounded-3xl border border-[#F2C6C2] bg-[#FEF3F2] p-6 text-[#7A1B14]">
+      <div className="rounded-3xl border border-danger-line bg-danger-soft p-6 text-danger-ink">
         <div className="flex items-start gap-3.5">
           <ShieldAlert
-            className="mt-0.5 h-5 w-5 shrink-0 text-[#B42318]"
+            className="mt-0.5 h-5 w-5 shrink-0 text-danger"
             strokeWidth={1.7}
           />
           <div className="flex-1">
             <h3 className="font-editorial text-base font-semibold">
               识别未能完成
             </h3>
-            <p className="mt-1.5 text-sm leading-relaxed text-[#7A1B14]/90">
+            <p className="mt-1.5 text-sm leading-relaxed text-danger-ink/90">
               {errorMessage}
             </p>
             <button
               type="button"
               onClick={onRetryIdentify}
-              className="mt-4 min-h-[40px] rounded-full bg-[#B42318] px-5 text-xs font-medium text-white transition hover:bg-[#911C13]"
+              className="mt-4 min-h-[40px] rounded-full bg-danger-solid px-5 text-xs font-medium text-white transition hover:bg-danger-hover"
             >
               重新尝试
             </button>
@@ -322,21 +322,21 @@ export function IdentifyResultView({
 
   if (!result) {
     return (
-      <div className="rounded-3xl border border-[#E8E6DF] bg-white p-6 sm:p-9">
+      <div className="rounded-3xl border border-line bg-surface p-6 sm:p-9">
         <div className="max-w-lg">
-          <div className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#EFF4F0] text-[#1E4D36]">
+          <div className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-mint text-pine">
             <Leaf className="h-5 w-5" strokeWidth={1.6} />
           </div>
-          <h2 className="font-editorial mt-4 text-2xl font-semibold tracking-tight text-[#1B241E]">
+          <h2 className="font-editorial mt-4 text-2xl font-semibold tracking-tight text-ink">
             自然博物识别图鉴
           </h2>
-          <p className="mt-2 text-sm leading-relaxed text-[#5B675E]">
+          <p className="mt-2 text-sm leading-relaxed text-secondary">
             上传 1~3 张自然生物影像，BioLens 将结合 {modelDisplayName} 深度形态推理与
             iNaturalist 权威数据库，生成包含分类学档案、形态特征与安全提示的物种专论。
           </p>
         </div>
 
-        <div className="mt-7 divide-y divide-[#EFECE6] border-t border-[#EFECE6]">
+        <div className="mt-7 divide-y divide-rule border-t border-rule">
           {[
             {
               num: "01",
@@ -358,14 +358,14 @@ export function IdentifyResultView({
               key={tip.num}
               className="flex items-start gap-4 py-3.5 first:pt-4 last:pb-0"
             >
-              <span className="mt-0.5 font-mono text-xs text-[#8C968E]">
+              <span className="mt-0.5 font-mono text-xs text-caption">
                 {tip.num}
               </span>
               <div>
-                <div className="text-sm font-medium text-[#1B241E]">
+                <div className="text-sm font-medium text-ink">
                   {tip.title}
                 </div>
-                <div className="mt-0.5 text-xs leading-relaxed text-[#5B675E]">
+                <div className="mt-0.5 text-xs leading-relaxed text-secondary">
                   {tip.desc}
                 </div>
               </div>
@@ -374,8 +374,8 @@ export function IdentifyResultView({
         </div>
 
         {recentEntries.length > 0 && onOpenRecentEntry && (
-          <div className="mt-7 border-t border-[#EFECE6] pt-5">
-            <div className="mb-3 text-xs font-medium tracking-wide text-[#8C968E]">
+          <div className="mt-7 border-t border-rule pt-5">
+            <div className="mb-3 text-xs font-medium tracking-wide text-caption">
               最近收录图鉴
             </div>
             <div className="grid grid-cols-3 gap-2.5">
@@ -384,22 +384,15 @@ export function IdentifyResultView({
                   key={entry.id}
                   type="button"
                   onClick={() => onOpenRecentEntry(entry)}
-                  className="group overflow-hidden rounded-2xl border border-[#E8E6DF] bg-[#FAF9F6] text-left transition hover:border-[#1E4D36]/50"
+                  className="group overflow-hidden rounded-2xl border border-line bg-canvas text-left transition hover:border-pine/50"
                 >
-                  <div className="aspect-[4/3] w-full overflow-hidden bg-[#F4F3EE]">
-                    <SafeImage
-                      src={
-                        entry.thumbnails[0] ??
-                        entry.result.identification?.verification
-                          .reference_image_url
-                      }
-                      alt={
-                        entry.result.identification?.common_name ?? "图鉴记录"
-                      }
+                  <div className="aspect-[4/3] w-full overflow-hidden bg-muted">
+                    <GuideCover
+                      entry={entry}
                       className="h-full w-full object-cover transition group-hover:scale-105"
                     />
                   </div>
-                  <div className="truncate px-2.5 py-2 text-xs font-medium text-[#1B241E]">
+                  <div className="truncate px-2.5 py-2 text-xs font-medium text-ink">
                     {entry.result.identification?.common_name ?? "未命名样本"}
                   </div>
                 </button>
@@ -438,7 +431,7 @@ function MobileReasoningDetails({
   modelName: string;
 }) {
   return (
-    <div className="mt-4 space-y-5 border-t border-[#EFECE6] pt-4">
+    <div className="mt-4 space-y-5 border-t border-rule pt-4">
       <ActiveSkillsList skills={result.active_skills} />
 
       <TokenUsageStrip
@@ -447,22 +440,22 @@ function MobileReasoningDetails({
       />
 
       <div>
-        <div className="mb-2 text-xs font-medium text-[#8C968E]">
+        <div className="mb-2 text-xs font-medium text-caption">
           {modelName} 思考日志
         </div>
         {result.thinking_summary ? (
-          <div className="rounded-2xl bg-[#FAF9F6] p-4 text-xs leading-[1.8] whitespace-pre-wrap text-[#424E45]">
+          <div className="rounded-2xl bg-canvas p-4 text-xs leading-[1.8] whitespace-pre-wrap text-body">
             {result.thinking_summary}
           </div>
         ) : (
-          <p className="text-xs text-[#8C968E]">
+          <p className="text-xs text-caption">
             本次请求未返回额外的思考摘要文本。
           </p>
         )}
       </div>
 
       {(result.pipeline_trace.length > 0 || Boolean(result.trace_spans?.length)) && (
-        <div className="border-t border-[#EFECE6] pt-4">
+        <div className="border-t border-rule pt-4">
           <PipelineTraceList
             trace={result.pipeline_trace}
             spans={result.trace_spans}
@@ -514,11 +507,11 @@ function SpecimenMonographCard({
         className={
           frameless
             ? "animate-fade-up"
-            : "animate-fade-up rounded-3xl border border-[#E8E6DF] bg-white p-6 sm:p-7"
+            : "animate-fade-up rounded-3xl border border-line bg-surface p-6 sm:p-7"
         }
       >
-        <div className="flex items-center gap-2.5 text-[#1B241E]">
-          <Info className="h-5 w-5 text-[#1E4D36]" strokeWidth={1.7} />
+        <div className="flex items-center gap-2.5 text-ink">
+          <Info className="h-5 w-5 text-pine" strokeWidth={1.7} />
           <h2 className="font-editorial text-xl font-semibold">
             未检测到自然生物主体
           </h2>
@@ -530,7 +523,7 @@ function SpecimenMonographCard({
 
   const outerClass = frameless
     ? "animate-fade-up"
-    : "animate-fade-up overflow-hidden rounded-3xl border border-[#E8E6DF] bg-white";
+    : "animate-fade-up overflow-hidden rounded-3xl border border-line bg-surface";
 
   if (result.status === "needs_more_info") {
     return (
@@ -539,21 +532,21 @@ function SpecimenMonographCard({
           {/* Header: Confirm report is held until follow-up photos clarify species */}
           <div className="flex items-start justify-between gap-4">
             <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FFFAEB] text-[#9A5B13] ring-1 ring-[#E8D5B5]">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-caution-soft text-caution ring-1 ring-caution-line">
                 <Camera className="h-5 w-5" strokeWidth={1.7} />
               </div>
               <div>
-                <h2 className="font-editorial text-xl font-semibold tracking-tight text-[#1B241E]">
+                <h2 className="font-editorial text-xl font-semibold tracking-tight text-ink">
                   尚未完全确认具体物种 / 品种
                 </h2>
-                <p className="mt-1 text-xs leading-relaxed text-[#5B675E]">
+                <p className="mt-1 text-xs leading-relaxed text-secondary">
                   正式识别报告将在您补充清晰照片并复核后生成
                 </p>
               </div>
             </div>
 
             {id && (
-              <span className="shrink-0 rounded-full border border-[#E8D5B5] bg-[#FFFAEB] px-3 py-1 font-mono text-[11px] font-medium text-[#9A5B13]">
+              <span className="shrink-0 rounded-full border border-caution-line bg-caution-soft px-3 py-1 font-mono text-[11px] font-medium text-caution">
                 当前置信度 {confidencePct}%（需 ≥ 75%）
               </span>
             )}
@@ -561,24 +554,24 @@ function SpecimenMonographCard({
 
           {/* Preliminary observation summary (not formal monograph) */}
           {result.reply_markdown.trim() && (
-            <div className="rounded-2xl border border-[#EFECE6] bg-[#FAF9F6] p-4">
-              <div className="mb-1.5 text-[11px] font-medium text-[#8C968E]">
+            <div className="rounded-2xl border border-rule bg-canvas p-4">
+              <div className="mb-1.5 text-[11px] font-medium text-caption">
                 当前初步观察
               </div>
               <MarkdownView
                 content={result.reply_markdown}
-                className="text-xs leading-relaxed text-[#5B675E]"
+                className="text-xs leading-relaxed text-secondary"
               />
             </div>
           )}
 
           {/* Clarification checklist; mobile keeps its navigation to capture */}
-          <div className="rounded-2xl border border-[#E8D5B5] bg-[#FFFAEB] p-4 sm:p-5">
-            <div className="flex items-center gap-2 text-xs font-semibold text-[#9A5B13]">
+          <div className="rounded-2xl border border-caution-line bg-caution-soft p-4 sm:p-5">
+            <div className="flex items-center gap-2 text-xs font-semibold text-caution">
               <Camera className="h-4 w-4" strokeWidth={1.7} />
               <span>请按以下建议补充拍摄角度或细节</span>
             </div>
-            <ol className="mt-2.5 list-decimal space-y-1.5 pl-4 text-xs leading-relaxed text-[#5C3A10]">
+            <ol className="mt-2.5 list-decimal space-y-1.5 pl-4 text-xs leading-relaxed text-caution-ink">
               {result.clarification_questions.map((question, idx) => (
                 <li key={idx}>{question}</li>
               ))}
@@ -588,12 +581,12 @@ function SpecimenMonographCard({
                 <button
                   type="button"
                   onClick={onStartFollowupCapture}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#9A5B13] px-4.5 text-xs font-medium text-white transition hover:bg-[#7D490E]"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-caution-solid px-4.5 text-xs font-medium text-white transition hover:bg-caution-hover"
                 >
                   <Camera className="h-3.5 w-3.5" />
                   <span>去补拍照片并复核</span>
                 </button>
-                <span className="text-[11px] text-[#8A5A1A]">
+                <span className="text-[11px] text-caution">
                   补传细节图后即可点击复核生成正式报告
                 </span>
               </div>
@@ -605,11 +598,11 @@ function SpecimenMonographCard({
               result.pipeline_trace.length > 0 ||
               Boolean(result.active_skills?.length) ||
               Boolean(result.usage)) && (
-            <div className="border-t border-[#EFECE6] pt-3">
+            <div className="border-t border-rule pt-3">
               <button
                 type="button"
                 onClick={() => setInlineThoughtOpen((prev) => !prev)}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5B675E] hover:text-[#1E4D36]"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-secondary hover:text-pine"
               >
                 <span>查看初步思考与核验链路</span>
                 <ThinkingDuration trace={result.pipeline_trace} />
@@ -681,11 +674,11 @@ function SpecimenMonographCard({
         {/* Degraded JSON notice */}
         {result.degraded && (
           <div
-            className={`flex items-center gap-2.5 border-b border-[#EFECE6] bg-[#FFFAEB] px-5 py-3 text-xs text-[#5C3A10] ${
+            className={`flex items-center gap-2.5 border-b border-rule bg-caution-soft px-5 py-3 text-xs text-caution-ink ${
               frameless ? "rounded-2xl border mb-4" : ""
             }`}
           >
-            <Info className="h-4 w-4 shrink-0 text-[#9A5B13]" />
+            <Info className="h-4 w-4 shrink-0 text-caution" />
             <span>
               部分结构化字段未完整返回，已优雅降级展示完整文本报告。
             </span>
@@ -699,41 +692,37 @@ function SpecimenMonographCard({
               <div className="min-w-0 flex-1">
                 <TaxonomyDisclosure taxonomy={id.taxonomy} taxonId={id.verification.taxon_id} />
               </div>
-              <div aria-label="报告操作" className="flex shrink-0 items-center justify-end gap-1.5">
+              <div role="group" aria-label="报告操作" className="report-controls">
                 <button
                   type="button"
                   onClick={onSaveToGuide}
                   title={isSaved ? "已收入自然图鉴" : "收藏到自然图鉴"}
                   aria-label={isSaved ? "已收藏到自然图鉴" : "收藏到自然图鉴"}
                   aria-pressed={isSaved}
-                  className={`flex h-7 w-7 items-center justify-center rounded-full border transition ${
-                    isSaved
-                      ? "border-[#CFE0D4] bg-[#EFF4F0] text-[#1E4D36]"
-                      : "border-[#E8E6DF] bg-white text-[#5B675E] hover:bg-[#F4F3EE] hover:text-[#1E4D36]"
-                  }`}
+                  className="control control-secondary"
                 >
-                  {isSaved ? <BookmarkCheck className="h-3.5 w-3.5" strokeWidth={1.7} /> : <Bookmark className="h-3.5 w-3.5" strokeWidth={1.7} />}
+                  {isSaved ? <BookmarkCheck size={16} strokeWidth={1.8} /> : <Bookmark size={16} strokeWidth={1.8} />}
                 </button>
                 <button
                   type="button"
                   onClick={onExportMarkdown}
                   title="导出 Markdown 手账"
                   aria-label="下载报告"
-                  className="flex h-7 w-7 items-center justify-center rounded-full border border-[#E8E6DF] bg-white text-[#5B675E] transition hover:bg-[#F4F3EE] hover:text-[#1B241E]"
+                  className="control control-secondary"
                 >
-                  <Download className="h-3.5 w-3.5" strokeWidth={1.7} />
+                  <Download size={16} strokeWidth={1.8} />
                 </button>
               </div>
             </div>
 
-            <div className="mt-1.5 flex items-stretch justify-between gap-4 sm:gap-6">
+            <div className="report-summary mt-1.5 flex items-stretch justify-between gap-4 sm:gap-6">
               <div className="flex min-w-0 flex-1 flex-col justify-between">
                 <div>
-                  <h2 className="font-editorial text-2xl font-semibold tracking-tight text-[#1B241E] sm:text-3xl">
+                  <h2 className="font-editorial text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
                     {id.common_name}
                   </h2>
                   {id.scientific_name && (
-                    <p className="font-serif-latin mt-1 text-base italic text-[#5B675E]">
+                    <p className="font-serif-latin mt-1 text-base italic text-secondary">
                       {id.scientific_name}
                     </p>
                   )}
@@ -742,8 +731,8 @@ function SpecimenMonographCard({
                       <span
                         className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ${
                           id.verification.source === "inaturalist"
-                            ? "bg-[#EFF4F0] text-[#1E4D36]"
-                            : "bg-[#F4F3EE] text-[#5B675E]"
+                            ? "bg-mint text-pine"
+                            : "bg-muted text-secondary"
                         }`}
                       >
                         {id.verification.source === "inaturalist" ? (
@@ -765,12 +754,12 @@ function SpecimenMonographCard({
                 </div>
 
                 {plantProfile && (
-                  <div className="mt-4 sm:mt-5">
+                  <div className="report-tags mt-4 sm:mt-5">
                     <PlantProfileTags profile={plantProfile} />
                   </div>
                 )}
                 {structuredTags && (
-                  <div className="mt-4 sm:mt-5">
+                  <div className="report-tags mt-4 sm:mt-5">
                     <ProfileTags tags={structuredTags} label={structuredTagsLabel} />
                   </div>
                 )}
@@ -785,6 +774,8 @@ function SpecimenMonographCard({
                     <ReferencePhotoStack
                       images={referenceImages}
                       speciesName={id.common_name}
+                      scientificName={id.scientific_name}
+                      issue={id.verification.reference_issue}
                       userPreviewUrl={userPreviewUrl}
                       userPreviewUrls={userPreviewUrls}
                     />
@@ -795,24 +786,24 @@ function SpecimenMonographCard({
 
             {plantProfile && <PlantAppearance profile={plantProfile} />}
             {structuredAppearance && (
-              <p className="font-editorial mt-5 text-[15px] leading-[1.9] text-[#53604D] sm:text-base">
+              <p className="font-editorial mt-5 text-[15px] leading-[1.9] text-secondary sm:text-base">
                 {structuredAppearance}
               </p>
             )}
 
             {/* Confidence-Driven Clarification Banner */}
             {needsClarification && (
-              <div className="mt-5 rounded-2xl border border-[#E8D5B5] bg-[#FFFAEB] p-4">
-                <div className="flex items-center gap-2 text-xs font-semibold text-[#9A5B13]">
+              <div className="mt-5 rounded-2xl border border-caution-line bg-caution-soft p-4">
+                <div className="flex items-center gap-2 text-xs font-semibold text-caution">
                   <Camera className="h-4 w-4" strokeWidth={1.7} />
                   <span>补充以下细节可进一步验证或提高置信度</span>
                 </div>
-                <ol className="mt-2 list-decimal space-y-1 pl-4 text-xs leading-relaxed text-[#5C3A10]">
+                <ol className="mt-2 list-decimal space-y-1 pl-4 text-xs leading-relaxed text-caution-ink">
                   {result.clarification_questions.map((question, idx) => (
                     <li key={idx}>{question}</li>
                   ))}
                 </ol>
-                <p className="mt-3 text-xs leading-relaxed text-[#5C3A10]">
+                <p className="mt-3 text-xs leading-relaxed text-caution-ink">
                   可在聊天中上传图片继续交流。
                 </p>
               </div>
@@ -828,15 +819,15 @@ function SpecimenMonographCard({
               <MarkdownView content={structuredTags ? animalBodyMarkdown(result.reply_markdown, structuredAppearance) : result.reply_markdown} />
 
               {id && id.key_visual_features.length > 0 && (
-                <div className="border-t border-[#EFECE6] pt-4">
-                  <div className="mb-2.5 text-xs font-medium text-[#8C968E]">
+                <div className="border-t border-rule pt-4">
+                  <div className="mb-2.5 text-xs font-medium text-caption">
                     形态鉴别要点
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {id.key_visual_features.map((feat, idx) => (
                       <span
                         key={idx}
-                        className="rounded-full bg-[#F4F3EE] px-3 py-1 text-xs text-[#2D3830]"
+                        className="rounded-full bg-muted px-3 py-1 text-xs text-body"
                       >
                         {feat}
                       </span>
@@ -846,11 +837,11 @@ function SpecimenMonographCard({
               )}
 
               {id && id.habitat_and_care && (
-                <div className="border-t border-[#EFECE6] pt-4">
-                  <div className="mb-1.5 text-xs font-medium text-[#8C968E]">
+                <div className="border-t border-rule pt-4">
+                  <div className="mb-1.5 text-xs font-medium text-caption">
                     生境分布与观察建议
                   </div>
-                  <p className="text-[14px] leading-[1.75] text-[#2D3830]">
+                  <p className="text-[14px] leading-[1.75] text-body">
                     {id.habitat_and_care}
                   </p>
                 </div>
@@ -864,19 +855,19 @@ function SpecimenMonographCard({
                   result.pipeline_trace.length > 0 ||
                   Boolean(result.active_skills?.length) ||
                   Boolean(result.usage)) && (
-                <div className="border-t border-[#EFECE6] pt-3">
+                <div className="border-t border-rule pt-3">
                   <button
                     type="button"
                     onClick={() => setInlineThoughtOpen((prev) => !prev)}
-                    className="flex w-full items-center justify-between py-1 text-xs font-medium text-[#5B675E] transition hover:text-[#1E4D36]"
+                    className="flex w-full items-center justify-between py-1 text-xs font-medium text-secondary transition hover:text-pine"
                   >
                     <span>{inlineThoughtOpen ? "收起思考与核验" : "展开思考与核验"}</span>
                     <span className="inline-flex shrink-0 items-center gap-2">
                       <ThinkingDuration trace={result.pipeline_trace} />
                       {inlineThoughtOpen ? (
-                        <ChevronUp className="h-4 w-4 text-[#8C968E]" />
+                        <ChevronUp className="h-4 w-4 text-caption" />
                       ) : (
-                        <ChevronDown className="h-4 w-4 text-[#8C968E]" />
+                        <ChevronDown className="h-4 w-4 text-caption" />
                       )}
                     </span>
                   </button>

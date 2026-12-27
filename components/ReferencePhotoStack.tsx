@@ -1,11 +1,27 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, ExternalLink, Maximize2, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, ExternalLink, Images, Maximize2, RefreshCw, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import type { ReferenceImage } from "@/lib/schema";
+import type { ReferenceImage, Verification } from "@/lib/schema";
 import { wikimediaFileName } from "@/lib/reference-images";
 import { SafeImage } from "./SafeImage";
+
+const issueLabels = {
+  search_failed: "图库检索失败",
+  not_found: "图库暂无结果",
+  load_failed: "图片加载失败",
+  review_failed: "图片审核未完成",
+  no_match: "暂无匹配照片",
+  timeout: "图库响应超时",
+} satisfies Record<NonNullable<Verification["reference_issue"]>, string>;
+
+function ReferenceThumbnail({ image, alt, onUnavailable }: {
+  image: ReferenceImage; alt: string; onUnavailable?: () => void;
+}) {
+  return <SafeImage src={image.preview_data_url ?? image.url} fallbackSrc={[image.url, image.original_url]}
+    alt={alt} className="h-full w-full object-cover" fallbackLabel="加载失败" onUnavailable={onUnavailable} />;
+}
 
 function sourceLabel(image: ReferenceImage) {
   return image.source === "wikipedia" ? "Wikipedia"
@@ -31,15 +47,21 @@ export function resolveUserPreviewUrls(
 export function ReferencePhotoStack({
   images,
   speciesName,
+  scientificName,
+  issue,
   userPreviewUrl,
   userPreviewUrls,
 }: {
   images: ReferenceImage[];
   speciesName: string;
+  scientificName?: string;
+  issue?: Verification["reference_issue"];
   userPreviewUrl?: string;
   userPreviewUrls?: string[];
 }) {
   const photos = images.slice(0, 3);
+  const [failedUrls, setFailedUrls] = useState<string[]>([]);
+  const available = photos.filter(image => !failedUrls.includes(image.url));
   const userPhotos = resolveUserPreviewUrls(userPreviewUrls, userPreviewUrl);
   const [selected, setSelected] = useState<number | null>(null);
   const [userSelected, setUserSelected] = useState(0);
@@ -129,11 +151,28 @@ export function ReferencePhotoStack({
     };
   }, [open, photos.length, userPhotos.length]);
 
-  if (!photos.length || !photo) return <p className="max-w-32 text-right text-xs text-[#87928A]">暂无合适参考图</p>;
+  if (!photo || (!available.length && !open)) {
+    if (!photo && !issue) return <p className="max-w-32 text-right text-xs text-caption">暂无合适参考图</p>;
+    const query = scientificName?.trim() || speciesName;
+    return (
+      <div className="reference-missing">
+        <Images size={19} aria-hidden="true" />
+        <span>{photo ? "图片加载失败" : issue && issueLabels[issue]}</span>
+        {photo ? (
+          <button type="button" onClick={() => setFailedUrls([])}><RefreshCw size={12} />重新加载</button>
+        ) : (
+          <a href={`https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=${encodeURIComponent(query)}`}
+            target="_blank" rel="noopener noreferrer" aria-label={`在 Wikimedia Commons 搜索${query}的图片`}>
+            查看图库<ExternalLink size={12} />
+          </a>
+        )}
+      </div>
+    );
+  }
 
   const openComparison = () => {
     setUserSelected(0);
-    setSelected(0);
+    setSelected(photos.indexOf(available[0]));
   };
   const cycle = (delta: number) =>
     setSelected((current) => ((Math.min(current ?? 0, photos.length - 1) + delta + photos.length) % photos.length));
@@ -147,12 +186,12 @@ export function ReferencePhotoStack({
 
   return (
     <figure className="reference-photo-figure">
-      <button type="button" className="reference-photo-stack" data-count={photos.length}
+      <button type="button" className="reference-photo-stack" data-count={available.length}
         aria-label={`打开${speciesName}实拍与参考图对比`} onClick={openComparison}>
-        {photos.map((image, index) => (
-          <span key={`${image.url}-${index}`} className={`reference-photo-card reference-photo-card-${index}`} aria-hidden="true">
-            <SafeImage src={image.url} alt="" className="h-full w-full object-cover" />
-            {index === 0 && <span className="reference-photo-expand"><Maximize2 className="h-3 w-3" /></span>}
+        {available.map((image, index) => (
+          <span key={image.url} className={`reference-photo-card reference-photo-card-${index}`} aria-hidden="true">
+            <ReferenceThumbnail image={image} alt="" onUnavailable={() => setFailedUrls(urls => [...urls, image.url])} />
+            {index === 0 && <span className="reference-photo-expand"><Maximize2 size={12} />{available.length > 1 && available.length}</span>}
           </span>
         ))}
       </button>
@@ -161,28 +200,28 @@ export function ReferencePhotoStack({
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#101A14]/80 p-3 backdrop-blur-sm sm:p-6"
           onClick={() => setSelected(null)}>
           <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId}
-            className="subtle-scroll max-h-[94dvh] w-full max-w-5xl overflow-y-auto rounded-3xl bg-[#FAF9F6] p-4 shadow-2xl focus:outline-none sm:p-6"
+            className="comparison-dialog subtle-scroll max-h-[94dvh] w-full max-w-5xl overflow-y-auto rounded-3xl bg-canvas p-4 shadow-2xl focus:outline-none sm:p-6"
             onClick={(event) => event.stopPropagation()}>
             <div className="mb-4 flex items-center justify-between gap-3">
               <div>
-                <h4 id={titleId} className="font-editorial text-lg font-semibold text-[#1B241E]">{speciesName} · 参考照片</h4>
-                <p className="mt-1 text-xs text-[#5B675E]">
+                <h4 id={titleId} className="font-editorial text-lg font-semibold text-ink">{speciesName} · 参考照片</h4>
+                <p className="mt-1 text-xs text-secondary">
                   {hasMultipleUserPhotos
-                    ? "可分别切换您的实拍样本与参考照片，并排对比细节。"
+                    ? "分别切换实拍样本和参考照片，对比形态细节。"
                     : activeUserPhoto
-                      ? "切换参考照片，与您的实拍样本并排查看。"
+                      ? "对照实拍样本，查看参考照片的形态细节。"
                       : "查看参考影像及其来源与许可。"}
                 </p>
               </div>
               <button ref={closeRef} type="button" onClick={() => setSelected(null)} aria-label="关闭参考照片"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#E8E6DF] bg-white text-[#5B675E] hover:text-[#1E4D36]">
+                className="control control-secondary h-10 w-10 shrink-0">
                 <X className="h-5 w-5" />
               </button>
             </div>
             <div className={`grid gap-4 ${activeUserPhoto ? "sm:grid-cols-2" : ""}`}>
               {activeUserPhoto && (
                 <div className="flex flex-col gap-3">
-                  <div className="flex flex-1 flex-col overflow-hidden rounded-2xl border border-[#E8E6DF] bg-white">
+                  <div className="flex flex-1 flex-col overflow-hidden rounded-2xl border border-line bg-surface">
                     <div className="relative">
                       <SafeImage
                         key={activeUserPhoto}
@@ -192,7 +231,7 @@ export function ReferencePhotoStack({
                             ? `您的第 ${activeUserIndex + 1} 张实拍样本`
                             : "您的实拍样本"
                         }
-                        className="h-[min(48vh,440px)] w-full bg-[#F4F3EE] object-contain"
+                        className="h-[min(48vh,440px)] w-full bg-muted object-contain"
                       />
                       {hasMultipleUserPhotos && (
                         <>
@@ -201,7 +240,7 @@ export function ReferencePhotoStack({
                             data-gallery-side="user"
                             aria-label="上一张实拍样本"
                             onClick={() => cycleUser(-1)}
-                            className="absolute top-1/2 left-2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-[#1E4D36] shadow-sm transition hover:bg-white"
+                            className="absolute top-1/2 left-2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-surface/90 text-pine shadow-sm transition hover:bg-surface"
                           >
                             <ChevronLeft className="h-5 w-5" />
                           </button>
@@ -210,7 +249,7 @@ export function ReferencePhotoStack({
                             data-gallery-side="user"
                             aria-label="下一张实拍样本"
                             onClick={() => cycleUser(1)}
-                            className="absolute top-1/2 right-2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-[#1E4D36] shadow-sm transition hover:bg-white"
+                            className="absolute top-1/2 right-2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-surface/90 text-pine shadow-sm transition hover:bg-surface"
                           >
                             <ChevronRight className="h-5 w-5" />
                           </button>
@@ -218,7 +257,7 @@ export function ReferencePhotoStack({
                       )}
                     </div>
                     <div className="px-4 py-3 text-sm">
-                      <p className="font-medium text-[#1B241E]">
+                      <p className="font-medium text-ink">
                         您的实拍样本
                         {hasMultipleUserPhotos
                           ? ` · ${activeUserIndex + 1}/${userPhotos.length}`
@@ -239,7 +278,7 @@ export function ReferencePhotoStack({
                           onClick={() => setUserSelected(index)}
                           className={`h-16 w-16 overflow-hidden rounded-xl border-2 transition ${
                             activeUserIndex === index
-                              ? "border-[#1E4D36] ring-2 ring-[#1E4D36]/15"
+                              ? "border-pine ring-2 ring-pine/15"
                               : "border-white opacity-65 hover:opacity-100"
                           }`}
                         >
@@ -256,31 +295,34 @@ export function ReferencePhotoStack({
               )}
 
               <div className="flex flex-col gap-3">
-                <div className="flex flex-1 flex-col overflow-hidden rounded-2xl border border-[#E8E6DF] bg-white">
+                <div className="flex flex-1 flex-col overflow-hidden rounded-2xl border border-line bg-surface">
                   <div className="relative">
                     <SafeImage
-                      key={photo.original_url ?? photo.url}
-                      src={photo.original_url ?? photo.url}
-                      fallbackSrc={photo.original_url ? photo.url : undefined}
+                      key={photo.url}
+                      src={photo.url}
+                      previewSrc={photo.preview_data_url}
+                      fallbackSrc={[photo.original_url, photo.preview_data_url]}
+                      fallbackLabel="图片加载失败"
                       alt={`${speciesName} 第 ${activeIndex + 1} 张参考照片`}
-                      className="h-[min(48vh,440px)] w-full bg-[#F4F3EE] object-contain"
+                      className="h-[min(48vh,440px)] w-full bg-muted object-contain"
                     />
                     {photos.length > 1 && <>
                       <button type="button" data-gallery-side="reference" aria-label="上一张参考照片" onClick={() => cycle(-1)}
-                        className="absolute top-1/2 left-2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-[#1E4D36] shadow-sm transition hover:bg-white"><ChevronLeft className="h-5 w-5" /></button>
+                        className="absolute top-1/2 left-2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-surface/90 text-pine shadow-sm transition hover:bg-surface"><ChevronLeft className="h-5 w-5" /></button>
                       <button type="button" data-gallery-side="reference" aria-label="下一张参考照片" onClick={() => cycle(1)}
-                        className="absolute top-1/2 right-2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-[#1E4D36] shadow-sm transition hover:bg-white"><ChevronRight className="h-5 w-5" /></button>
+                        className="absolute top-1/2 right-2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-surface/90 text-pine shadow-sm transition hover:bg-surface"><ChevronRight className="h-5 w-5" /></button>
                     </>}
                   </div>
                   <div className="space-y-1.5 px-4 py-3 text-sm">
-                    <p className="font-medium text-[#1E4D36]">{sourceLabel(photo)} · {activeIndex + 1}/{photos.length}</p>
-                    <p className="wrap-break-word text-[#5B675E]">{photo.title}</p>
-                    {photo.author && <p className="text-xs text-[#5B675E]">摄影 / 作者：{photo.author}</p>}
-                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#1E4D36]">
+                    <p className="font-medium text-pine">{sourceLabel(photo)} · {activeIndex + 1}/{photos.length}</p>
+                    <p className="wrap-break-word text-secondary">{photo.title}</p>
+                    {photo.author && <p className="text-xs text-secondary">摄影 / 作者：{photo.author}</p>}
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-pine">
                       {photo.license && (photo.license_url
                         ? <a href={photo.license_url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">{photo.license}</a>
                         : <span>{photo.license}</span>)}
                       {creditUrl && <a href={creditUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:underline">来源文件与许可 <ExternalLink className="h-3 w-3" /></a>}
+                      {photo.original_url && <a href={photo.original_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:underline">查看原图 <ExternalLink className="h-3 w-3" /></a>}
                     </div>
                   </div>
                 </div>
@@ -297,11 +339,11 @@ export function ReferencePhotoStack({
                         onClick={() => setSelected(index)}
                         className={`h-16 w-16 overflow-hidden rounded-xl border-2 transition ${
                           activeIndex === index
-                            ? "border-[#1E4D36] ring-2 ring-[#1E4D36]/15"
+                            ? "border-pine ring-2 ring-pine/15"
                             : "border-white opacity-65 hover:opacity-100"
                         }`}
                       >
-                        <SafeImage src={image.url} alt={`参考照片 ${index + 1}`} className="h-full w-full object-cover" />
+                        <ReferenceThumbnail image={image} alt={`参考照片 ${index + 1}`} />
                       </button>
                     ))}
                   </div>
@@ -311,8 +353,8 @@ export function ReferencePhotoStack({
             {!hasMultipleUserPhotos && photos.length > 1 && <div className="mt-4 flex justify-center gap-3" aria-label="选择参考照片">
               {photos.map((image, index) => <button key={`${image.url}-${index}`} type="button" data-gallery-side="reference" aria-label={`切换至第 ${index + 1} 张参考照片`}
                 aria-pressed={activeIndex === index} onClick={() => setSelected(index)}
-                className={`h-16 w-16 overflow-hidden rounded-xl border-2 transition ${activeIndex === index ? "border-[#1E4D36] ring-2 ring-[#1E4D36]/15" : "border-white opacity-65 hover:opacity-100"}`}>
-                <SafeImage src={image.url} alt={`参考照片 ${index + 1}`} className="h-full w-full object-cover" />
+                className={`h-16 w-16 overflow-hidden rounded-xl border-2 transition ${activeIndex === index ? "border-pine ring-2 ring-pine/15" : "border-white opacity-65 hover:opacity-100"}`}>
+                <ReferenceThumbnail image={image} alt={`参考照片 ${index + 1}`} />
               </button>)}
             </div>}
           </div>
